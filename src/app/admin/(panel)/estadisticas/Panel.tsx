@@ -1,6 +1,12 @@
+import { nombreSitio } from "./sitios";
+
 /** Forma de lo que devuelve `public.analytics_resumen()`. */
 export interface Resumen {
   dias: number;
+  /** Dominio filtrado, o null si se está viendo todo. Falta antes de la migración 0004. */
+  sitio?: string | null;
+  /** Sesiones por dominio en todo el período, sin importar el filtro. `k` vacío = sin dato. */
+  sitios?: Item[];
   kpis: {
     visitas: number;
     sesiones: number;
@@ -110,6 +116,21 @@ export default function Panel({ datos }: { datos: Resumen }) {
       </Tarjeta>
 
       <section className="grid gap-5 lg:grid-cols-2">
+        {!datos.sitio && (datos.sitios?.length ?? 0) > 0 && (
+          <Tarjeta titulo="Sitios" descripcion="En qué sitio ocurrieron las sesiones.">
+            <Lista
+              vacio="Sin datos."
+              total={datos.sitios!.reduce((a, s) => a + s.n, 0)}
+              items={datos.sitios!.map((s) => ({
+                k: nombreSitio(s.k),
+                n: s.n,
+                nota: s.k && nombreSitio(s.k) !== s.k ? s.k : undefined,
+                tenue: !s.k,
+              }))}
+            />
+          </Tarjeta>
+        )}
+
         <Tarjeta titulo="Qué hacen dentro del sitio" descripcion="De cada 100 sesiones, cuántas llegan a cada paso.">
           <ul className="space-y-3">
             {datos.embudo.map((paso, i) => {
@@ -148,18 +169,25 @@ export default function Panel({ datos }: { datos: Resumen }) {
         <Tarjeta titulo="Dispositivos" descripcion="Desde qué equipo entran.">
           <Lista
             vacio="Sin datos de dispositivo."
+            etiquetaResto="Sin dato"
             total={totalSesiones}
             items={datos.dispositivos.map((d) => ({ k: DISPOSITIVOS[d.k] ?? d.k, n: d.n }))}
           />
         </Tarjeta>
 
         <Tarjeta titulo="Origen del tráfico" descripcion="De qué sitio vienen.">
-          <Lista vacio="Sin datos de origen." total={totalSesiones} items={datos.origenes} />
+          <Lista
+            vacio="Sin datos de origen."
+            etiquetaResto="Otros"
+            total={totalSesiones}
+            items={datos.origenes}
+          />
         </Tarjeta>
 
         <Tarjeta titulo="Países" descripcion="Según la ubicación que informa el servidor.">
           <Lista
             vacio="Sin datos de ubicación: solo los deploys en Vercel informan el país."
+            etiquetaResto="Sin ubicación"
             total={totalSesiones}
             items={datos.paises.map((p) => ({ k: nombrePais(p.k), n: p.n }))}
           />
@@ -168,6 +196,7 @@ export default function Panel({ datos }: { datos: Resumen }) {
         <Tarjeta titulo="Ciudades" descripcion="Las diez con más sesiones.">
           <Lista
             vacio="Sin datos de ubicación: solo los deploys en Vercel informan la ciudad."
+            etiquetaResto="Otras / sin ubicación"
             total={totalSesiones}
             items={datos.ciudades.map((c) => ({
               k: c.k,
@@ -189,7 +218,7 @@ export default function Panel({ datos }: { datos: Resumen }) {
         </Tarjeta>
 
         <Tarjeta titulo="Por dónde entran" descripcion="La primera página de cada sesión.">
-          <Lista vacio="Sin datos." total={totalSesiones} items={datos.entradas} />
+          <Lista vacio="Sin datos." etiquetaResto="Otras" total={totalSesiones} items={datos.entradas} />
         </Tarjeta>
 
         {datos.contenidos.length > 0 && (
@@ -234,36 +263,57 @@ function Tarjeta({
   );
 }
 
-function Barra({ pct }: { pct: number }) {
+function Barra({ pct, tenue = false }: { pct: number; tenue?: boolean }) {
   return (
     <div className="h-1.5 overflow-hidden rounded-full bg-line" role="presentation">
-      <div className="h-full rounded-full bg-cyan/70" style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
+      <div
+        className={`h-full rounded-full ${tenue ? "bg-ink-faint/50" : "bg-cyan/70"}`}
+        style={{ width: `${Math.max(2, Math.min(100, pct))}%` }}
+      />
     </div>
   );
 }
 
-/** Ranking con barra proporcional: al total si se pasa, si no al mayor. */
+interface Fila {
+  k: string;
+  n: number;
+  nota?: string;
+  tenue?: boolean;
+}
+
+/**
+ * Ranking con barra proporcional: al total si se pasa, si no al mayor.
+ *
+ * Con `total` y `etiquetaResto`, lo que no está en la lista (sesiones sin ese
+ * dato, o fuera del top) se muestra como una última fila: así los porcentajes
+ * siempre suman 100% y se ve cuánto falta explicar.
+ */
 function Lista({
   items,
   total,
   vacio,
+  etiquetaResto,
 }: {
-  items: { k: string; n: number; nota?: string }[];
+  items: Fila[];
   total?: number;
   vacio: string;
+  etiquetaResto?: string;
 }) {
   if (items.length === 0) return <p className="text-[12.5px] text-ink-faint">{vacio}</p>;
 
+  const restante = total !== undefined && etiquetaResto ? total - items.reduce((a, i) => a + i.n, 0) : 0;
+  const filas: Fila[] =
+    restante > 0 ? [...items, { k: etiquetaResto as string, n: restante, tenue: true }] : items;
   const base = total ?? Math.max(...items.map((i) => i.n), 1);
 
   return (
     <ul className="space-y-3">
-      {items.map((item) => {
+      {filas.map((item) => {
         const pct = Math.round((100 * item.n) / base);
         return (
           <li key={item.k}>
             <div className="mb-1 flex items-baseline justify-between gap-3 text-[13px]">
-              <span className="min-w-0 truncate text-ink" title={item.k}>
+              <span className={`min-w-0 truncate ${item.tenue ? "text-ink-faint" : "text-ink"}`} title={item.k}>
                 {item.k}
                 {item.nota && <span className="ml-2 text-[11.5px] text-ink-faint">{item.nota}</span>}
               </span>
@@ -272,7 +322,7 @@ function Lista({
                 {total !== undefined && <span className="text-ink-faint"> · {pct}%</span>}
               </span>
             </div>
-            <Barra pct={pct} />
+            <Barra pct={pct} tenue={item.tenue} />
           </li>
         );
       })}
