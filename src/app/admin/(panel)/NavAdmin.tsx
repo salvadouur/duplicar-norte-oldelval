@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const ITEMS = [
   { href: "/admin", texto: "Contenidos" },
   { href: "/admin/carrusel", texto: "Carrusel" },
+  { href: "/admin/estadisticas", texto: "Estadísticas" },
 ];
 
 export default function NavAdmin() {
