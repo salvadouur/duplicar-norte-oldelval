@@ -268,6 +268,7 @@ function ItemLista({
           url={contenido.coverUrl}
           alt=""
           className={bloqueado ? "grayscale" : ""}
+          tamanoVimeo="295x166"
         />
       </span>
 

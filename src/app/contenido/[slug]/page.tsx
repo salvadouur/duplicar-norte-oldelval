@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
 import Cover from "@/components/Cover";
 import Compartir from "@/components/Compartir";
-import BlockRenderer from "@/components/blocks/BlockRenderer";
+import BlockRenderer, { bloqueCompleto } from "@/components/blocks/BlockRenderer";
 import { getContentBySlug, getEspeciales } from "@/lib/content/repository";
 import { formatDuracion } from "@/lib/format";
 import type { Block, Content } from "@/lib/types";
@@ -25,6 +25,18 @@ export async function generateMetadata(props: PageProps<"/contenido/[slug]">): P
   };
 }
 
+// Página cacheada: se sirve estática y se regenera como máximo una vez por
+// minuto. Un cambio hecho en el backoffice se ve en el sitio en ese margen
+// (y al instante en el deploy donde corre el propio backoffice, que además
+// revalida a mano). Sin esto cada visita renderizaba y consultaba la base.
+export const revalidate = 60;
+
+// Se pregeneran al compilar; las que se publiquen después se generan en la
+// primera visita y quedan cacheadas igual (dynamicParams por defecto).
+export async function generateStaticParams() {
+  return (await getEspeciales()).map((c) => ({ slug: c.slug }));
+}
+
 export default async function PublicacionPage(props: PageProps<"/contenido/[slug]">) {
   const { slug } = await props.params;
   const contenido = await getContentBySlug(slug);
@@ -34,7 +46,11 @@ export default async function PublicacionPage(props: PageProps<"/contenido/[slug
   const indice = especiales.findIndex((c) => c.slug === slug);
   const siguiente = indice >= 0 ? especiales[(indice + 1) % especiales.length] : null;
 
-  const { destacado, resto } = separarDestacado(conVideoPrincipal(contenido));
+  // Un bloque al que le falta el dato principal (fotos, URL, modelo 3D)
+  // todavía no está listo para mostrarse: se omite en vez de dejar un aviso
+  // de "falta cargar" a la vista de cualquier visitante.
+  const { destacado, resto: restoCrudo } = separarDestacado(conVideoPrincipal(contenido));
+  const resto = restoCrudo.filter(bloqueCompleto);
 
   return (
     <div className="min-h-dvh bg-abyss">
