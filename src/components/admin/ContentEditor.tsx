@@ -4,14 +4,15 @@ import { useMemo, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { guardarContenido, borrarContenido } from "@/app/admin/actions";
+import { guardarContenido, borrarContenido, prepararVistaPrevia } from "@/app/admin/actions";
 import type { BloqueInput, ContenidoInput } from "@/lib/content/schema";
-import { slugify } from "@/lib/format";
+import { campoFechaAIso, estaProgramado, isoACampoFecha, slugify } from "@/lib/format";
 import { normalizarVimeoId } from "@/lib/vimeo";
 import type { Content } from "@/lib/types";
 import { Area, Boton, Campo, Interruptor, Seccion, Selector } from "./campos";
 import BlockEditor from "./BlockEditor";
 import SubirImagen from "./SubirImagen";
+import PanelVistaPrevia from "./PanelVistaPrevia";
 
 // El selector arrastra MapLibre, que necesita `window`.
 const SelectorPunto = dynamic(() => import("./SelectorPunto"), {
@@ -76,9 +77,12 @@ export default function ContentEditor({ contenido }: Props) {
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [guardando, iniciarGuardado] = useTransition();
+  const [previa, setPrevia] = useState<Content | null>(null);
+  const [armandoPrevia, iniciarPrevia] = useTransition();
 
   const esNuevo = !contenido;
   const esEspecial = form.type === "especial";
+  const programado = form.status === "published" && estaProgramado(form.publishedAt);
 
   // El slug se deriva del título mientras no se lo haya tocado a mano, y se
   // congela una vez publicado: cambiarlo rompería enlaces ya compartidos.
@@ -110,8 +114,22 @@ export default function ContentEditor({ contenido }: Props) {
 
       setErrores({});
       setAviso({ tipo: "ok", texto: "Guardado" });
+      // Si la fecha la puso el servidor, se trae al formulario: si no, el
+      // próximo guardado la estamparía de nuevo y movería el contenido.
+      setForm((f) => (f.publishedAt ? f : { ...f, publishedAt: r.publishedAt ?? null }));
       if (esNuevo && r.id) router.replace(`/admin/contenido/${r.id}`);
       else router.refresh();
+    });
+  }
+
+  function verPrevia() {
+    setAviso(null);
+    iniciarPrevia(async () => {
+      try {
+        setPrevia(await prepararVistaPrevia(form));
+      } catch {
+        setAviso({ tipo: "error", texto: "No se pudo armar la vista previa" });
+      }
     });
   }
 
@@ -139,7 +157,7 @@ export default function ContentEditor({ contenido }: Props) {
         </div>
 
         <div className="flex items-center gap-2">
-          {!esNuevo && form.status === "published" && (
+          {!esNuevo && form.status === "published" && !programado && (
             <Link
               href={form.type === "simple" ? `/serie/${form.slug}` : `/contenido/${form.slug}`}
               target="_blank"
@@ -148,11 +166,26 @@ export default function ContentEditor({ contenido }: Props) {
               Ver en el sitio ↗
             </Link>
           )}
+          <Boton onClick={verPrevia} disabled={armandoPrevia}>
+            {armandoPrevia ? "Armando…" : "Vista previa"}
+          </Boton>
           <Boton variante="primario" onClick={guardar} disabled={guardando}>
             {guardando ? "Guardando…" : "Guardar"}
           </Boton>
         </div>
       </header>
+
+      {previa && (
+        <PanelVistaPrevia
+          contenido={previa}
+          nota={
+            form.locked
+              ? "Está marcado como Próximamente: en el sitio todavía no se va a poder abrir."
+              : null
+          }
+          onCerrar={() => setPrevia(null)}
+        />
+      )}
 
       {aviso && (
         <p
@@ -205,7 +238,13 @@ export default function ContentEditor({ contenido }: Props) {
           />
           <Selector
             etiqueta="Estado"
-            ayuda={form.status === "draft" ? "No se ve en el sitio." : "Visible para todos."}
+            ayuda={
+              form.status === "draft"
+                ? "No se ve en el sitio."
+                : programado
+                  ? "Programado: aparece en la fecha indicada."
+                  : "Visible para todos."
+            }
             value={form.status}
             onChange={(v) => set("status", v)}
             opciones={[
@@ -214,6 +253,22 @@ export default function ContentEditor({ contenido }: Props) {
             ]}
           />
         </div>
+
+        {form.status === "published" && (
+          <Campo
+            etiqueta="Fecha de publicación"
+            ayuda="Hora de Argentina. Vacía: sale al guardar. Con una fecha futura queda programado. La serie ordena por esta fecha."
+            type="datetime-local"
+            error={errores.publishedAt}
+            value={isoACampoFecha(form.publishedAt)}
+            onChange={(v) => {
+              const iso = campoFechaAIso(v);
+              // Una fecha imposible (año de 5 dígitos) se ignora: tomarla como
+              // vacía publicaría ya lo que se quería programar.
+              if (iso || !v) set("publishedAt", iso);
+            }}
+          />
+        )}
 
         <Interruptor
           etiqueta="Próximamente"
@@ -279,7 +334,7 @@ export default function ContentEditor({ contenido }: Props) {
         />
         <Campo
           etiqueta="Orden"
-          ayuda="Menor primero. Ordena el carrusel (y la playlist de la serie para los simples)."
+          ayuda="Menor primero. Ordena el carrusel. La serie se ordena sola, lo más nuevo primero."
           type="number"
           value={String(form.orderIndex)}
           onChange={(v) => set("orderIndex", Number(v) || 0)}

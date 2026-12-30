@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Cover from "@/components/Cover";
 import { hrefDeContenido } from "@/components/rail/ContentCard";
@@ -16,6 +17,16 @@ interface Props {
 
 const ANCHO = 284;
 
+/* El punto del mapa es un botón de 48 px corrido 16 hacia arriba: ocupa desde
+   40 px sobre la coordenada hasta 8 por debajo. La ficha tiene que quedar fuera
+   de esa franja: si lo pisa, el mouse pasa del punto a la ficha, el punto la
+   cierra, vuelve a quedar libre, la abre de nuevo... y titila. */
+const SOBRE_EL_PUNTO = 44;
+const BAJO_EL_PUNTO = 12;
+/** Alto del encabezado, que se dibuja por encima de la ficha. */
+const ENCABEZADO = 96;
+const MARGEN = 8;
+
 /**
  * Ficha que asoma al posar el mouse sobre un punto de la traza.
  *
@@ -23,17 +34,26 @@ const ANCHO = 284;
  * sola cuando quedaría fuera del viewport.
  */
 export default function MapHoverCard({ contenido, x, y, onMouseEnter, onMouseLeave }: Props) {
+  const ficha = useRef<HTMLDivElement>(null);
+  const [altoFicha, setAltoFicha] = useState(290);
+
+  useLayoutEffect(() => {
+    if (ficha.current) setAltoFicha(ficha.current.offsetHeight);
+  }, [contenido]);
+
   const ancho = typeof window !== "undefined" ? window.innerWidth : 1280;
   const alto = typeof window !== "undefined" ? window.innerHeight : 800;
 
-  // Si el punto está muy a la derecha o muy abajo, la tarjeta cambia de lado.
-  const haciaIzquierda = x + ANCHO / 2 + 24 > ancho;
-  const haciaDerecha = x - ANCHO / 2 - 24 < 0;
-  const debajo = y < 300;
+  // Va arriba del punto; si ahí no entra y abajo hay más lugar, va abajo.
+  const lugarArriba = y - SOBRE_EL_PUNTO - ENCABEZADO;
+  const lugarAbajo = alto - y - BAJO_EL_PUNTO - MARGEN;
+  const debajo = altoFicha > lugarArriba && lugarAbajo > lugarArriba;
 
-  const left = haciaIzquierda ? x - ANCHO - 18 : haciaDerecha ? x + 18 : x - ANCHO / 2;
-  const top = debajo ? y + 22 : undefined;
-  const bottom = debajo ? undefined : alto - y + 22;
+  // A lo ancho alcanza con no salirse: como está separada en vertical, correrla
+  // al costado nunca la pone encima del punto.
+  const left = Math.max(MARGEN, Math.min(x - ANCHO / 2, ancho - ANCHO - MARGEN));
+  const top = debajo ? y + BAJO_EL_PUNTO : undefined;
+  const bottom = debajo ? undefined : alto - y + SOBRE_EL_PUNTO;
 
   const esEspecial = contenido.type === "especial";
   const bloqueado = contenido.locked;
@@ -73,6 +93,7 @@ export default function MapHoverCard({ contenido, x, y, onMouseEnter, onMouseLea
 
   return (
     <div
+      ref={ficha}
       className="aparece pointer-events-auto absolute z-30"
       style={{ left, top, bottom, width: ANCHO }}
       onMouseEnter={onMouseEnter}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
 import SeriePlayer from "@/components/serie/SeriePlayer";
-import { getEspeciales, getSimples } from "@/lib/content/repository";
+import { getEspeciales, getSerie } from "@/lib/content/repository";
 import SerieVacia from "./SerieVacia";
 
 export const metadata: Metadata = {
@@ -17,13 +17,13 @@ export const metadata: Metadata = {
 export const revalidate = 60;
 
 export default async function SeriePage() {
-  const [simples, especiales] = await Promise.all([getSimples(), getEspeciales()]);
+  const [simples, especiales] = await Promise.all([getSerie(), getEspeciales()]);
   if (simples.length === 0) return <SerieVacia />;
 
   const primerLibre = simples.find((s) => !s.locked) ?? simples[0];
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-abyss">
+    <div className="flex min-h-dvh flex-col bg-abyss lg:h-dvh lg:overflow-hidden">
       <SiteHeader activo="serie" variante="solido" />
       <SeriePlayer simples={simples} especiales={especiales} slugInicial={primerLibre.slug} />
     </div>

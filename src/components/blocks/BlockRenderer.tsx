@@ -11,6 +11,9 @@ export function bloqueCompleto(bloque: Block): boolean {
   switch (bloque.type) {
     case "gallery":
       return bloque.data.images.length > 0;
+    case "stats":
+    case "steps":
+      return bloque.data.items.length > 0;
     case "infographic":
       return Boolean(bloque.data.url);
     case "sketchfab":
@@ -52,9 +55,11 @@ export default function BlockRenderer({
       );
 
     case "stats":
+      if (!bloqueCompleto(bloque)) return null;
       return <BloqueCifras items={bloque.data.items} />;
 
     case "steps":
+      if (!bloqueCompleto(bloque)) return null;
       return <BloquePasos heading={bloque.data.heading} items={bloque.data.items} />;
 
     case "gallery":
@@ -167,20 +172,31 @@ function resaltarNegritas(texto: string): React.ReactNode[] {
 }
 
 function BloqueCifras({ items }: { items: { label: string; value: string; unit?: string }[] }) {
+  // Cuántas columnas según cuántas cifras haya (4 va en 2x2). Las celdas
+  // crecen para llenar la última fila: nunca queda un hueco.
+  const columnas =
+    items.length === 1
+      ? ""
+      : items.length === 2 || items.length === 4
+        ? "@sm:basis-[calc(50%-1px)]"
+        : "@sm:basis-[calc(50%-1px)] @lg:basis-[calc(33.333%-1px)]";
+
   return (
-    <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3">
-      {items.map((item) => (
-        <div key={item.label} className="bg-surface px-5 py-5">
-          <dt className="label-tech mb-2 text-ink-faint">{item.label}</dt>
-          <dd className="flex items-baseline gap-1">
-            <span className="text-3xl leading-none font-bold tracking-tight text-cyan md:text-4xl">
-              {item.value}
-            </span>
-            {item.unit && <span className="label-tech text-ink-soft">{item.unit}</span>}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="@container">
+      <dl className="flex flex-wrap gap-px overflow-hidden rounded-xl border border-line bg-line">
+        {items.map((item, i) => (
+          <div key={i} className={`grow basis-full bg-surface px-5 py-5 ${columnas}`}>
+            <dt className="label-tech mb-2 text-ink-faint">{item.label}</dt>
+            <dd className="flex flex-wrap items-baseline gap-1">
+              <span className="text-3xl leading-none font-bold tracking-tight text-cyan md:text-4xl">
+                {item.value}
+              </span>
+              {item.unit && <span className="label-tech text-ink-soft">{item.unit}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -192,13 +208,15 @@ function BloquePasos({
   items: { title: string; body: string }[];
 }) {
   return (
-    <div className="space-y-4">
+    // Columnas según el ancho del contenedor y no de la pantalla: en la serie
+    // los bloques van en una columna más angosta que en la ficha.
+    <div className="@container space-y-4">
       {heading && (
         <h2 className="text-xl font-bold tracking-tight text-ink md:text-2xl">{heading}</h2>
       )}
-      <ol className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+      <ol className="grid gap-2.5 @xl:grid-cols-2 @4xl:grid-cols-5">
         {items.map((paso, i) => (
-          <li key={paso.title} className="panel flex flex-col gap-1.5 p-4">
+          <li key={i} className="panel flex flex-col gap-1.5 p-4">
             <span className="label-tech text-cyan">{String(i + 1).padStart(2, "0")}</span>
             <h3 className="text-sm font-bold text-ink">{paso.title}</h3>
             <p className="text-[12.5px] leading-relaxed text-ink-soft">{paso.body}</p>

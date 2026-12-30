@@ -53,7 +53,8 @@ el enum `content_type` de la base:
   Sketchfab, infografía, cifras y pasos. **No aparecen en el carrusel.**
 - **Simples** (`simple`) — videos de ~1 minuto. **No van al mapa.** Viven en el carrusel de
   la home y en `/serie`, que es una playlist de scroll infinito: un video por pantalla, el
-  siguiente arranca solo al terminar, y al costado van los contenidos sugeridos.
+  siguiente arranca solo al terminar, y al costado van los contenidos sugeridos. Pueden llevar
+  los mismos bloques que un especial, opcionales: se leen debajo del video.
 
 Los sugeridos son el puente entre los dos tipos: además de otros simples, se ofrece el
 especial más afín, para saltar del video de un minuto a la ficha completa de esa etapa. El
@@ -119,7 +120,11 @@ En <https://supabase.com> → **New project**. De **Settings → API** salen la 
 En el **SQL Editor**, en este orden:
 
 1. `supabase/migrations/0001_init.sql` — tablas, índices, RLS y el bucket `media`.
-2. `supabase/seed.sql` — crea las tres filas del carrusel.
+2. `supabase/migrations/0002_analytics.sql` — estadísticas propias.
+3. `supabase/migrations/0003_locked.sql` — la marca "Próximamente".
+4. `supabase/migrations/0004_analytics_sitio.sql` — estadísticas separadas por sitio.
+5. `supabase/migrations/0005_programadas.sql` — publicaciones programadas.
+6. `supabase/seed.sql` — crea las tres filas del carrusel.
 
 El esquema deja la lectura pública limitada a lo publicado: un borrador no sale del
 backoffice ni aunque alguien adivine el slug.

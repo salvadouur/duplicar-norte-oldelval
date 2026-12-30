@@ -81,13 +81,13 @@ export default function ContentCard({ contenido, destacado = false }: Props) {
   // Negro al 35% con blur en vez del panel azulado: sobre el satélite las
   // tarjetas se empastaban con el fondo.
   const base =
-    "group relative flex shrink-0 flex-col overflow-hidden rounded-[14px] border border-white/15 bg-black/35 backdrop-blur-xl transition-[transform,border-color] duration-300 outline-none";
+    "relative flex shrink-0 flex-col overflow-hidden rounded-[14px] border border-white/15 bg-black/35 backdrop-blur-xl transition-[translate,border-color] duration-300 outline-none";
 
   if (bloqueado) {
     return (
       <div
         aria-label={`${contenido.title} — próximamente`}
-        className={`${base} cursor-default opacity-70`}
+        className={`group ${base} cursor-default opacity-70`}
         style={{ width: "min(66vw, 244px)" }}
       >
         {cuerpo}
@@ -96,14 +96,21 @@ export default function ContentCard({ contenido, destacado = false }: Props) {
   }
 
   return (
+    // El enlace no se mueve: sube solo la tarjeta de adentro. Si subiera el
+    // enlace, con el mouse en el borde de abajo se le escaparía de debajo,
+    // bajaría, volvería a subir, y la tarjeta titila.
     <Link
       href={hrefDeContenido(contenido)}
-      className={`${base} hover:-translate-y-1 hover:border-cyan/45 focus-visible:border-cyan focus-visible:ring-2 focus-visible:ring-cyan/40`}
+      className="group flex shrink-0 rounded-[14px] outline-none"
       // Todas del mismo tamaño: lo que distingue a la primera es la chapa
       // "Nuevo", no el ancho.
       style={{ width: "min(66vw, 244px)" }}
     >
-      {cuerpo}
+      <div
+        className={`${base} w-full group-hover:-translate-y-1 group-hover:border-cyan/45 group-focus-visible:border-cyan group-focus-visible:ring-2 group-focus-visible:ring-cyan/40`}
+      >
+        {cuerpo}
+      </div>
     </Link>
   );
 }

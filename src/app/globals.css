@@ -43,6 +43,13 @@
     overscroll-behavior-y: none;
   }
 
+  /* Chrome pinta un fondo blanco opaco detrás de un iframe cuyo color-scheme
+     no coincide con el de la página (acá, oscura). El reproductor de Vimeo no
+     declara ninguno, así que se le iguala. */
+  iframe[src*="player.vimeo.com"] {
+    color-scheme: normal;
+  }
+
   ::selection {
     background: color-mix(in srgb, var(--color-cyan) 35%, transparent);
   }
@@ -145,11 +152,9 @@
 @keyframes aparece-tarjeta {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { listarContenidos } from "@/lib/content/admin";
-import { formatDuracion, formatFecha } from "@/lib/format";
+import { estaProgramado, formatDuracion, formatFecha, formatFechaHora } from "@/lib/format";
 import type { Content } from "@/lib/types";
 import FilaContenido from "./FilaContenido";
 
@@ -77,7 +77,11 @@ function Grupo({
                 c.locationName,
                 c.kp,
                 c.durationSeconds ? formatDuracion(c.durationSeconds) : null,
-                c.status === "published" ? formatFecha(c.publishedAt) : null,
+                c.status !== "published"
+                  ? null
+                  : estaProgramado(c.publishedAt)
+                    ? `sale el ${formatFechaHora(c.publishedAt)}`
+                    : formatFecha(c.publishedAt),
                 `${c.blocks.length} bloque${c.blocks.length === 1 ? "" : "s"}`,
               ]
                 .filter(Boolean)

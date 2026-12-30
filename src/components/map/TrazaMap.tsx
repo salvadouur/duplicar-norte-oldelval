@@ -234,7 +234,7 @@ export default function TrazaMap({ contenidos, traza, paddingInferior }: Props) 
             <path d="M5 2.5v15l12-7.5z" fill="#ffffff" stroke="rgba(255,255,255,0.95)" stroke-width="1" stroke-linejoin="round" />
           </svg>
         </span>
-        <span class="js-titulo absolute bottom-full left-1/2 mb-0.5 w-max max-w-[128px] -translate-x-1/2 rounded border ${c.locked ? "border-white/30" : "border-white/70"} px-1.5 py-0.5 text-center opacity-0 transition-opacity duration-200" style="text-shadow: 0 1px 4px rgba(0,0,0,0.9)">
+        <span class="js-titulo pointer-events-none absolute bottom-full left-1/2 mb-0.5 w-max max-w-[128px] -translate-x-1/2 rounded border ${c.locked ? "border-white/30" : "border-white/70"} px-1.5 py-0.5 text-center opacity-0 transition-opacity duration-200" style="text-shadow: 0 1px 4px rgba(0,0,0,0.9)">
           <span class="block text-[9.5px] leading-snug font-normal tracking-wide ${c.locked ? "text-white/50" : "text-white"}">${c.title}</span>
         </span>`;
 

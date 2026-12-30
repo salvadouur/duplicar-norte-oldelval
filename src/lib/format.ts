@@ -1,6 +1,6 @@
-/** Formateo compartido. Todo en es-AR, con hora fija en UTC para que el
- *  servidor y el cliente rindan exactamente el mismo texto (si no, React
- *  se queja de hydration mismatch). */
+/** Formateo compartido. Todo en es-AR, con zona horaria fija (la de Argentina)
+ *  para que el servidor y el cliente rindan exactamente el mismo texto (si no,
+ *  React se queja de hydration mismatch). */
 
 export function formatDuracion(segundos: number | null | undefined): string {
   if (!segundos || segundos <= 0) return "—";
@@ -13,7 +13,7 @@ const fechaCorta = new Intl.DateTimeFormat("es-AR", {
   day: "2-digit",
   month: "short",
   year: "numeric",
-  timeZone: "UTC",
+  timeZone: "America/Argentina/Buenos_Aires",
 });
 
 export function formatFecha(iso: string | null | undefined): string {
@@ -21,6 +21,40 @@ export function formatFecha(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   return fechaCorta.format(d).replace(".", "");
+}
+
+/** ¿Tiene fecha de publicación que todavía no llegó? */
+export function estaProgramado(iso: string | null | undefined): boolean {
+  return Boolean(iso) && Date.parse(iso as string) > Date.now();
+}
+
+/* El campo `datetime-local` no lleva zona horaria. Se fija la de Argentina
+   (UTC-3, sin horario de verano) para que la hora escrita signifique lo mismo
+   la cargue quien la cargue y donde corra el servidor. */
+const DESFASE_AR_MS = 3 * 60 * 60 * 1000;
+
+export function isoACampoFecha(iso: string | null | undefined): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? "" : new Date(t - DESFASE_AR_MS).toISOString().slice(0, 16);
+}
+
+export function campoFechaAIso(valor: string): string | null {
+  const t = valor ? Date.parse(`${valor}:00-03:00`) : NaN;
+  return Number.isNaN(t) ? null : new Date(t).toISOString();
+}
+
+/** "5 ene 2027, 09:00", en hora de Argentina. */
+export function formatFechaHora(iso: string | null | undefined): string {
+  if (!iso || Number.isNaN(Date.parse(iso))) return "";
+  return new Intl.DateTimeFormat("es-AR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "America/Argentina/Buenos_Aires",
+  }).format(new Date(iso));
 }
 
 export function formatKm(km: number): string {

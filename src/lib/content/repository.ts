@@ -5,7 +5,9 @@ import { createPublicClient } from "@/lib/supabase/public";
 import type { Block, Content, ContentStatus, ContentType, Rail } from "@/lib/types";
 import { isMapped, type MappedContent } from "@/lib/types";
 import { completarDesdeVimeo } from "@/lib/vimeo-server";
+import { estaProgramado } from "@/lib/format";
 import { SEED_CONTENIDOS, SEED_RAILS } from "./seed";
+import { porNovedad } from "./sugerencias";
 
 /**
  * Única puerta de acceso a los contenidos.
@@ -53,7 +55,7 @@ const CONTENT_SELECT =
  * en el backoffice y la ficha quedaba sin miniatura. Se descarta acá para que
  * la miniatura real la resuelva el oEmbed de Vimeo, como cuando no hay portada.
  */
-function portadaUsable(url: string | null): string | null {
+export function portadaUsable(url: string | null): string | null {
   if (!url) return null;
   return /^https?:\/\/(www\.)?(player\.)?vimeo\.com\//i.test(url) ? null : url;
 }
@@ -102,6 +104,12 @@ function avisarFallback(motivo: string) {
   console.warn(`[contenido] Usando datos de demostración — ${motivo}`);
 }
 
+/**
+ * Filtro de "ya salió": sin fecha, o con fecha que ya pasó. Lo programado a
+ * futuro queda afuera. La migración 0005 aplica lo mismo en la base (RLS).
+ */
+const yaSalio = () => `published_at.is.null,published_at.lte.${new Date().toISOString()}`;
+
 /** Todos los contenidos publicados, ya ordenados y con los datos de Vimeo. */
 export const getPublishedContents = cache(async (): Promise<Content[]> => {
   const supabase = createPublicClient();
@@ -114,6 +122,7 @@ export const getPublishedContents = cache(async (): Promise<Content[]> => {
     .from("contents")
     .select(CONTENT_SELECT)
     .eq("status", "published")
+    .or(yaSalio())
     .order("order_index", { ascending: true });
 
   if (error || !data) {
@@ -167,12 +176,16 @@ export const getContentBySlug = cache(async (slug: string): Promise<Content | nu
       .select(CONTENT_SELECT)
       .eq("slug", slug)
       .eq("status", "published")
+      .or(yaSalio())
       .maybeSingle();
 
-    if (error || !data) {
-      if (error) avisarFallback(error.message);
+    if (error) {
+      avisarFallback(error.message);
       return delSeed();
     }
+    // La base respondió y no está (borrador o programado): no existe. Caer al
+    // seed mostraría la versión de demostración de un contenido oculto.
+    if (!data) return null;
 
     return toContent(data as unknown as ContentRow);
   })();
@@ -181,6 +194,11 @@ export const getContentBySlug = cache(async (slug: string): Promise<Content | nu
   const [completo] = await completarDesdeVimeo([crudo]);
   return completo;
 });
+
+/** Los contenidos de la serie en su orden: lo más nuevo primero. */
+export async function getSerie(): Promise<Content[]> {
+  return (await getSimples()).sort(porNovedad);
+}
 
 /** Slugs publicados, para `generateStaticParams`. */
 export async function getPublishedSlugs(): Promise<string[]> {
@@ -226,7 +244,10 @@ export async function getRails(): Promise<Rail[]> {
         .slice()
         .sort((a, b) => a.position - b.position)
         .map((it) => it.contents)
-        .filter((c): c is ContentRow => Boolean(c) && c!.status === "published")
+        .filter(
+          (c): c is ContentRow =>
+            Boolean(c) && c!.status === "published" && !estaProgramado(c!.published_at),
+        )
         .map(toContent),
     }))
     .filter((r) => r.items.length > 0);

@@ -6,10 +6,12 @@ import Player from "@vimeo/player";
 import Cover from "@/components/Cover";
 import Compartir from "@/components/Compartir";
 import BotonPantallaCompleta from "@/components/BotonPantallaCompleta";
+import BlockRenderer, { bloqueCompleto } from "@/components/blocks/BlockRenderer";
 import { track } from "@/lib/analytics/client";
 import { vimeoEmbedUrl } from "@/lib/vimeo";
 import { especialRelacionado } from "@/lib/content/sugerencias";
 import type { Content } from "@/lib/types";
+import { enVistaPrevia } from "@/lib/vista-previa";
 
 interface Props {
   simples: Content[];
@@ -24,6 +26,11 @@ interface Props {
  * La lista es finita —los diez contenidos, una vez— pero la reproducción sí
  * encadena: al terminar un video sigue el próximo liberado, salteando los que
  * están bloqueados, y al llegar al último vuelve al primero.
+ *
+ * Si el contenido tiene bloques, van debajo del video. En escritorio scrollea
+ * esa columna; en el teléfono no hay scrolls internos: scrollea la página.
+ * Mientras alguien los está leyendo la reproducción no encadena: pasar al
+ * siguiente le sacaría el texto de adelante.
  */
 export default function SeriePlayer({ simples, especiales, slugInicial }: Props) {
   const disponibles = useMemo(() => simples.filter((s) => !s.locked), [simples]);
@@ -39,8 +46,22 @@ export default function SeriePlayer({ simples, especiales, slugInicial }: Props)
   const iframe = useRef<HTMLIFrameElement>(null);
   const marco = useRef<HTMLDivElement>(null);
   const lista = useRef<HTMLDivElement>(null);
+  const columna = useRef<HTMLDivElement>(null);
+  const cuerpo = useRef<HTMLDivElement>(null);
 
   const especial = especialRelacionado(actual, especiales);
+
+  // El video principal ya está arriba: si además se cargó como bloque, no se
+  // repite.
+  const bloques = useMemo(
+    () =>
+      actual.blocks.filter(
+        (b) =>
+          bloqueCompleto(b) && !(b.type === "video" && b.data.vimeoId === actual.vimeoId),
+      ),
+    [actual],
+  );
+  const tieneBloques = bloques.length > 0;
 
   /* ---------------- Cambio de video ---------------- */
 
@@ -48,7 +69,8 @@ export default function SeriePlayer({ simples, especiales, slugInicial }: Props)
     if (c.locked) return;
     setActual(c);
     setProgreso(0);
-    window.history.replaceState(null, "", `/serie/${c.slug}`);
+    // En la vista previa la dirección no se toca: no hay página que compartir.
+    if (!enVistaPrevia()) window.history.replaceState(null, "", `/serie/${c.slug}`);
   }, []);
 
   const siguiente = useCallback(() => {
@@ -71,14 +93,27 @@ export default function SeriePlayer({ simples, especiales, slugInicial }: Props)
 
     const p = new Player(iframe.current);
     p.on("timeupdate", ({ percent }) => setProgreso(percent));
-    p.on("ended", () => siguiente());
+    p.on("ended", () => {
+      // En escritorio scrollea la columna; en el teléfono, la página: ahí
+      // "está leyendo" es que el video ya quedó corrido hacia arriba.
+      const leyendo =
+        tieneBloques &&
+        ((columna.current?.scrollTop ?? 0) > 80 ||
+          (marco.current?.getBoundingClientRect().top ?? 0) < -40);
+      if (!leyendo) siguiente();
+    });
 
     return () => {
       p.off("timeupdate");
       p.off("ended");
       p.unload().catch(() => {});
     };
-  }, [actual.id, reproduciendo, siguiente]);
+  }, [actual.id, reproduciendo, siguiente, tieneBloques]);
+
+  // Cada contenido arranca desde su video, no desde donde quedó el anterior.
+  useEffect(() => {
+    columna.current?.scrollTo({ top: 0 });
+  }, [actual.id]);
 
   // Un play por cada video que arranca, incluidos los que encadena solo.
   useEffect(() => {
@@ -90,23 +125,36 @@ export default function SeriePlayer({ simples, especiales, slugInicial }: Props)
   useEffect(() => {
     const alTecla = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
-      if (e.key === "ArrowDown" || e.key === "ArrowRight") siguiente();
-      if (e.key === "ArrowUp" || e.key === "ArrowLeft") anterior();
+      // Con el visor de la galería abierto, las flechas son del visor.
+      if (document.querySelector('[role="dialog"]')) return;
+      if (e.key === "ArrowRight") siguiente();
+      if (e.key === "ArrowLeft") anterior();
+      // Con bloques para leer, arriba y abajo scrollean.
+      if (tieneBloques) return;
+      if (e.key === "ArrowDown") siguiente();
+      if (e.key === "ArrowUp") anterior();
     };
     window.addEventListener("keydown", alTecla);
     return () => window.removeEventListener("keydown", alTecla);
-  }, [siguiente, anterior]);
+  }, [siguiente, anterior, tieneBloques]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-4 md:px-8 lg:flex-row lg:gap-8 lg:overflow-hidden">
+    <div className="flex flex-1 flex-col gap-4 px-4 py-4 md:px-8 lg:min-h-0 lg:flex-row lg:gap-8 lg:overflow-hidden">
       {/* Visualizador */}
-      <div className="flex min-w-0 flex-col lg:flex-1 lg:justify-center">
+      <div
+        ref={columna}
+        // Sin bloques se centra, pero en modo "safe": en pantallas bajas, donde
+        // no entra todo, arranca arriba y scrollea en vez de cortar el video.
+        className={`flex min-w-0 flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto ${
+          tieneBloques ? "shrink-0 lg:shrink lg:pr-3" : "lg:justify-center-safe"
+        }`}
+      >
         {/* Pantalla completa: botón propio sobre el marco — el de Vimeo, ante
             cualquier rechazo del navegador, cae a un modo interno que no se
             nota y parece roto. */}
         <div
           ref={marco}
-          className="relative aspect-video w-full overflow-hidden rounded-xl border border-line bg-black"
+          className="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl border border-line bg-black"
         >
           {reproduciendo && <BotonPantallaCompleta objetivo={marco} />}
           {reproduciendo && actual.vimeoId ? (
@@ -140,7 +188,7 @@ export default function SeriePlayer({ simples, especiales, slugInicial }: Props)
 
         </div>
 
-        <div className="mt-3 h-0.5 w-full overflow-hidden rounded-full bg-line">
+        <div className="mt-3 h-0.5 w-full shrink-0 overflow-hidden rounded-full bg-line">
           <div
             className="h-full bg-cyan transition-[width] duration-300"
             style={{ width: `${Math.round(progreso * 100)}%` }}
@@ -159,6 +207,17 @@ export default function SeriePlayer({ simples, especiales, slugInicial }: Props)
               <p className="mt-2 max-w-xl text-[14px] leading-relaxed font-normal text-ink-soft">
                 {actual.summary}
               </p>
+            )}
+            {tieneBloques && (
+              <button
+                type="button"
+                onClick={() =>
+                  cuerpo.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+                className="label-tech mt-3 text-cyan transition-colors hover:text-ink"
+              >
+                Ver más información ↓
+              </button>
             )}
           </div>
 
@@ -202,20 +261,43 @@ export default function SeriePlayer({ simples, especiales, slugInicial }: Props)
             </span>
           </Link>
         )}
+
+        {/* Los bloques van con key por contenido: un video o una galería
+            abiertos no tienen que sobrevivir al cambio de capítulo. */}
+        {tieneBloques && (
+          <div
+            ref={cuerpo}
+            key={actual.id}
+            className="mt-8 scroll-mt-24 space-y-10 lg:scroll-mt-4 border-t border-line pt-8 pb-10"
+          >
+            {bloques.map((b) => (
+              <section key={b.id}>
+                <BlockRenderer bloque={b} contenido={actual} />
+              </section>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Barra de contenidos, corriendo sin fin */}
-      <aside className="flex min-h-0 flex-col lg:w-[336px]">
+      <aside
+        className={`flex flex-col lg:min-h-0 lg:w-[336px] ${tieneBloques ? "shrink-0" : ""}`}
+      >
         <p className="label-tech mb-2.5 shrink-0 text-ink-faint">A continuación</p>
 
-        <div ref={lista} className="no-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
+        <div ref={lista} className="no-scrollbar space-y-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
           {simples.map((c, i) => (
             <ItemLista
               key={c.id}
               contenido={c}
               numero={i + 1}
               esActual={c.id === actual.id}
-              onElegir={() => irA(c)}
+              onElegir={() => {
+                irA(c);
+                // En el teléfono la lista está abajo: sin esto el video elegido
+                // arranca fuera de la pantalla.
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
             />
           ))}
         </div>

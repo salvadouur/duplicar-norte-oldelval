@@ -10,7 +10,8 @@
  *   cifras, pasos. No aparecen en el carrusel.
  * - **Simples** (`simple`): videos de ~1 minuto. No van al mapa. Viven en el
  *   carrusel de la home y en `/serie`, que es una playlist de scroll infinito
- *   con contenidos sugeridos.
+ *   con contenidos sugeridos. También admiten bloques, opcionales: se leen
+ *   debajo del video.
  */
 
 export type ContentType = "especial" | "simple";

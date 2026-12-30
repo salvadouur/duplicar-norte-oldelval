@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import SeriePlayer from "@/components/serie/SeriePlayer";
-import { getEspeciales, getSimples } from "@/lib/content/repository";
+import { getEspeciales, getSerie, getSimples } from "@/lib/content/repository";
 
 export async function generateMetadata(props: PageProps<"/serie/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
@@ -30,12 +30,12 @@ export async function generateStaticParams() {
 
 export default async function SerieItemPage(props: PageProps<"/serie/[slug]">) {
   const { slug } = await props.params;
-  const [simples, especiales] = await Promise.all([getSimples(), getEspeciales()]);
+  const [simples, especiales] = await Promise.all([getSerie(), getEspeciales()]);
 
   if (!simples.some((s) => s.slug === slug)) notFound();
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-abyss">
+    <div className="flex min-h-dvh flex-col bg-abyss lg:h-dvh lg:overflow-hidden">
       <SiteHeader activo="serie" variante="solido" />
       <SeriePlayer simples={simples} especiales={especiales} slugInicial={slug} />
     </div>

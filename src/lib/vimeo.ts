@@ -50,6 +50,7 @@ export function vimeoEmbedUrl(vimeoId: string, opciones: OpcionesEmbed = {}): st
     color,
     dnt: "1", // sin cookies de seguimiento de Vimeo
     playsinline: "1",
+    transparent: "0", // fondo negro propio, no el de la página de atrás
   });
 
   if (hash) p.set("h", hash);

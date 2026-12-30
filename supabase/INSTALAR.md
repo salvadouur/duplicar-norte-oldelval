@@ -54,11 +54,19 @@ El usuario sigue existiendo y puede entrar, pero no puede modificar nada.
 
 ---
 
+## Actualizar una base que ya está andando
+
+**SQL Editor** → pegar y correr entero `supabase/actualizacion.sql`. Junta todos los
+cambios de SQL pendientes y se puede repetir sin romper nada.
+
+---
+
 ## Instalar desde cero en otro proyecto
 
 1. **New project** en la organización que corresponda. Ojo con el plan: una organización
    Free admite 2 proyectos sin cargo; en una Pro, cada proyecto extra se cobra.
-2. **SQL Editor** → correr `supabase/migrations/0001_init.sql`.
+2. **SQL Editor** → correr, en orden, todos los archivos de `supabase/migrations/`
+   (del `0001` al `0005`).
 3. **SQL Editor** → correr `supabase/seed.sql` (crea las tres filas del carrusel).
 4. Copiar **Project URL** y la **publishable key** de *Project Settings → API* a
    `.env.local` (ver `.env.example`), y reiniciar el servidor.

@@ -6,6 +6,7 @@ import { useTransition } from "react";
 import Cover from "@/components/Cover";
 import { cambiarEstado } from "@/app/admin/actions";
 import type { Content } from "@/lib/types";
+import { estaProgramado } from "@/lib/format";
 
 /**
  * Una fila del listado. Publicar y despublicar se hacen desde acá sin entrar al
@@ -21,6 +22,7 @@ export default function FilaContenido({
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
   const publicado = contenido.status === "published";
+  const programado = publicado && estaProgramado(contenido.publishedAt);
 
   function alternar() {
     iniciar(async () => {
@@ -42,10 +44,14 @@ export default function FilaContenido({
           </span>
           <span
             className={`label-tech shrink-0 rounded px-1.5 py-0.5 text-[8px] ${
-              publicado ? "bg-mint/15 text-mint" : "bg-line text-ink-faint"
+              programado
+                ? "bg-cyan/15 text-cyan"
+                : publicado
+                  ? "bg-mint/15 text-mint"
+                  : "bg-line text-ink-faint"
             }`}
           >
-            {publicado ? "Publicado" : "Borrador"}
+            {programado ? "Programado" : publicado ? "Publicado" : "Borrador"}
           </span>
           {contenido.locked && (
             <span className="label-tech shrink-0 rounded bg-amber/15 px-1.5 py-0.5 text-[8px] text-amber">

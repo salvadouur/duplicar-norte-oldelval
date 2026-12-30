@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { clienteAdmin, esAdmin, usuarioActual } from "@/lib/content/admin";
-import { contenidoSchema, type ContenidoInput } from "@/lib/content/schema";
+import { contenidoSchema, type BloqueInput, type ContenidoInput } from "@/lib/content/schema";
+import { portadaUsable } from "@/lib/content/repository";
+import { slugify } from "@/lib/format";
+import type { Block, Content } from "@/lib/types";
+import { completarDesdeVimeo } from "@/lib/vimeo-server";
 
 export interface Resultado {
   ok: boolean;
@@ -11,6 +15,8 @@ export interface Resultado {
   /** Errores por campo, para pintarlos junto al input. */
   errores?: Record<string, string>;
   id?: string;
+  /** La fecha de publicación que quedó guardada. */
+  publishedAt?: string | null;
 }
 
 /**
@@ -120,7 +126,62 @@ export async function guardarContenido(input: ContenidoInput): Promise<Resultado
   }
 
   revalidarSitio(c.slug);
-  return { ok: true, id: contenidoId, mensaje: "Guardado" };
+  return { ok: true, id: contenidoId, publishedAt: fila.published_at, mensaje: "Guardado" };
+}
+
+/** Saca lo que todavía está vacío, para que no dibuje huecos ni imágenes rotas. */
+function sinVacios(b: BloqueInput): BloqueInput | null {
+  switch (b.type) {
+    case "video":
+      return b.data.vimeoId ? b : null;
+    case "text":
+      return b.data.body || b.data.heading ? b : null;
+    case "gallery":
+      return { ...b, data: { ...b.data, images: b.data.images.filter((i) => i.url) } };
+    case "stats":
+      return { ...b, data: { items: b.data.items.filter((i) => i.label || i.value) } };
+    case "steps":
+      return { ...b, data: { ...b.data, items: b.data.items.filter((i) => i.title || i.body) } };
+    default:
+      return b;
+  }
+}
+
+/**
+ * Arma, con lo que hay en el editor (guardado o no), el contenido tal como se
+ * vería publicado. No escribe nada en la base.
+ */
+export async function prepararVistaPrevia(form: ContenidoInput): Promise<Content> {
+  await exigirAdmin();
+
+  const [completo] = await completarDesdeVimeo([
+    {
+      id: form.id ?? "vista-previa",
+      slug: form.slug || slugify(form.title) || "vista-previa",
+      type: form.type,
+      status: "published",
+      // Un bloqueado se previsualiza como se verá al liberarlo.
+      locked: false,
+      title: form.title || "Sin título",
+      subtitle: form.subtitle || null,
+      summary: form.summary || null,
+      coverUrl: portadaUsable(form.coverUrl || null),
+      vimeoId: form.vimeoId || null,
+      durationSeconds: form.durationSeconds ?? null,
+      locationName: form.locationName || null,
+      kp: form.kp || null,
+      lat: form.lat ?? null,
+      lng: form.lng ?? null,
+      tags: form.tags,
+      orderIndex: form.orderIndex,
+      publishedAt: form.publishedAt ?? new Date().toISOString(),
+      blocks: form.blocks
+        .map(sinVacios)
+        .filter((b): b is BloqueInput => b !== null)
+        .map((b, i) => ({ id: `vista-previa-${i}`, type: b.type, position: i, data: b.data }) as Block),
+    },
+  ]);
+  return completo;
 }
 
 export async function cambiarEstado(

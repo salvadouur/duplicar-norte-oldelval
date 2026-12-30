@@ -1,6 +1,25 @@
 import type { Content } from "@/lib/types";
 
 /**
+ * Orden de la serie: lo más nuevo primero. Los "Próximamente" van al final,
+ * porque todavía no se pueden ver.
+ */
+export function porNovedad(a: Content, b: Content): number {
+  const fecha = (c: Content) => Date.parse(c.publishedAt ?? "") || 0;
+  return Number(a.locked) - Number(b.locked) || fecha(b) - fecha(a) || a.orderIndex - b.orderIndex;
+}
+
+/**
+ * El "Próximo especial" del pie de la ficha: el que sigue en la lista, dando la
+ * vuelta, salteando los "Próximamente". `null` si no hay otro para ofrecer.
+ */
+export function especialSiguiente(lista: Content[], slug: string): Content | null {
+  const i = lista.findIndex((c) => c.slug === slug);
+  if (i < 0) return null;
+  return [...lista.slice(i + 1), ...lista.slice(0, i)].find((c) => !c.locked) ?? null;
+}
+
+/**
  * El puente entre los dos tipos de contenido.
  *
  * Quien termina de ver un simple de un minuto sobre curvado debería poder
@@ -21,7 +40,10 @@ export function especialRelacionado(actual: Content, especiales: Content[]): Con
     return etiquetas * 3 + mismoLugar;
   };
 
-  const mejor = especiales
+  // Un "Próximamente" no se sugiere: todavía no hay nada para ver.
+  const visibles = especiales.filter((e) => !e.locked);
+
+  const mejor = visibles
     .map((e) => ({ e, p: puntaje(e) }))
     .filter((x) => x.p > 0)
     .sort((a, b) => b.p - a.p)[0];
@@ -30,6 +52,6 @@ export function especialRelacionado(actual: Content, especiales: Content[]): Con
 
   // Sin afinidad clara, se sugiere igual: la sugerencia rota con el orden del
   // simple, así no todos los videos empujan al mismo especial.
-  if (especiales.length === 0) return null;
-  return especiales[Math.abs(actual.orderIndex) % especiales.length];
+  if (visibles.length === 0) return null;
+  return visibles[Math.abs(actual.orderIndex) % visibles.length];
 }

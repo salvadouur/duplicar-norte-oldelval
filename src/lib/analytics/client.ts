@@ -7,6 +7,8 @@
  * a partir de los headers del servidor.
  */
 
+import { enVistaPrevia } from "@/lib/vista-previa";
+
 const CLAVE_VISITANTE = "dn_vid";
 const CLAVE_SESION = "dn_sid";
 const VENCE_SESION_MS = 30 * 60 * 1000;
@@ -57,10 +59,10 @@ function sesion(): string {
 
 const memoria: { visitante?: string; sesion?: string } = {};
 
-/** ¿El visitante pidió no ser medido, o es un navegador automatizado? */
+/** ¿Pidió no ser medido, es un navegador automatizado o una vista previa? */
 function desactivado(): boolean {
   if (typeof navigator === "undefined") return true;
-  if (navigator.webdriver) return true;
+  if (navigator.webdriver || enVistaPrevia()) return true;
   return navigator.doNotTrack === "1";
 }
 

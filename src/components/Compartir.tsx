@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics/client";
+import { enVistaPrevia } from "@/lib/vista-previa";
 
 interface Props {
   /** Ruta interna a compartir (ej. `/contenido/catriel`). */
@@ -22,7 +23,9 @@ export default function Compartir({ ruta, titulo }: Props) {
 
   const urlAbsoluta = () => new URL(ruta, window.location.origin).toString();
 
+  // En la vista previa no se comparte: el link de un borrador no abre.
   const porWhatsApp = () => {
+    if (enVistaPrevia()) return;
     track("share", { via: "whatsapp", ruta });
     const texto = `${titulo} — Programa Duplicar Norte\n${urlAbsoluta()}`;
     // Primero la app instalada (WhatsApp de escritorio o del teléfono, vía su
@@ -42,6 +45,7 @@ export default function Compartir({ ruta, titulo }: Props) {
   // mailto: a secas se lleva la sorpresa de que se abra Outlook.
   const porCorreo = (via: "gmail" | "outlook" | "app") => {
     setMenuCorreo(false);
+    if (enVistaPrevia()) return;
     track("share", { via: `correo_${via}`, ruta });
     const asunto = `${titulo} — Programa Duplicar Norte`;
     const cuerpo = `Mirá este contenido del Programa Duplicar Norte:\n\n${titulo}\n${urlAbsoluta()}`;
@@ -75,6 +79,7 @@ export default function Compartir({ ruta, titulo }: Props) {
   }, [menuCorreo]);
 
   const copiarLink = async () => {
+    if (enVistaPrevia()) return;
     track("share", { via: "link", ruta });
     const url = urlAbsoluta();
     try {
