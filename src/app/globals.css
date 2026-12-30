@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Teléfono acostado: poco alto, así que la serie pone la lista al costado. */
+@custom-variant acostado (@media (orientation: landscape) and (max-width: 1023px));
+
+/* Con el pie de anterior y siguiente fijo, lo que se enfoca con el teclado se
+   acomoda por encima y no detrás. */
+html:has(.pie-publicacion) {
+  scroll-padding-bottom: 5rem;
+}
+
 @theme inline {
   /* Superficies */
   --color-abyss: #03060d;

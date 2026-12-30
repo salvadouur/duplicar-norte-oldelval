@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CIFRAS, OBRA } from "@/data/obra";
+import { enVistaPrevia } from "@/lib/vista-previa";
 
 interface Props {
   logo: string | null;
@@ -143,6 +144,8 @@ function FichaDeObra({
         type="button"
         onClick={() => {
           onVerIntro();
+          // La vista previa no se abandona.
+          if (enVistaPrevia()) return;
           if (window.location.pathname === "/") {
             window.dispatchEvent(new CustomEvent("dn:ver-intro"));
           } else {

@@ -1,57 +1,40 @@
 import type { Content } from "@/lib/types";
+import { isoACampoFecha } from "@/lib/format";
 
 /**
- * Orden de la serie: lo más nuevo primero. Los "Próximamente" van al final,
- * porque todavía no se pueden ver.
+ * Orden del sitio, para el carrusel, la serie y el anterior/siguiente: lo más
+ * nuevo primero. Cuenta el día de publicación (hora de Argentina); entre los del
+ * mismo día, que se suelen cargar en tanda, manda el campo "Orden", menor
+ * primero. Los "Próximamente" van al final, porque todavía no se pueden ver.
  */
 export function porNovedad(a: Content, b: Content): number {
-  const fecha = (c: Content) => Date.parse(c.publishedAt ?? "") || 0;
-  return Number(a.locked) - Number(b.locked) || fecha(b) - fecha(a) || a.orderIndex - b.orderIndex;
+  const dia = (c: Content) => isoACampoFecha(c.publishedAt).slice(0, 10);
+  const hora = (c: Content) => Date.parse(c.publishedAt ?? "") || 0;
+  return (
+    Number(a.locked) - Number(b.locked) ||
+    dia(b).localeCompare(dia(a)) ||
+    a.orderIndex - b.orderIndex ||
+    hora(b) - hora(a)
+  );
+}
+
+/** El video de un contenido: el principal o, si no tiene, su primer bloque de video. */
+export function videoDe(c: Content): string | null {
+  if (c.vimeoId) return c.vimeoId;
+  for (const b of c.blocks) if (b.type === "video" && b.data.vimeoId) return b.data.vimeoId;
+  return null;
 }
 
 /**
- * El "Próximo especial" del pie de la ficha: el que sigue en la lista, dando la
- * vuelta, salteando los "Próximamente". `null` si no hay otro para ofrecer.
+ * El anterior y el siguiente de una publicación en la lista ya ordenada, dando
+ * la vuelta y salteando los "Próximamente". `null` si no hay otro para ofrecer.
  */
-export function especialSiguiente(lista: Content[], slug: string): Content | null {
+export function vecinos(lista: Content[], slug: string) {
   const i = lista.findIndex((c) => c.slug === slug);
-  if (i < 0) return null;
-  return [...lista.slice(i + 1), ...lista.slice(0, i)].find((c) => !c.locked) ?? null;
-}
-
-/**
- * El puente entre los dos tipos de contenido.
- *
- * Quien termina de ver un simple de un minuto sobre curvado debería poder
- * saltar al especial georreferenciado que cuenta esa misma etapa en detalle.
- * Sin esto, los dos formatos quedan como dos sitios distintos.
- *
- * El puntaje es deliberadamente simple —etiquetas y lugar compartidos— porque
- * con este volumen de material cualquier cosa más elaborada sería precisión
- * falsa. Cuando haya cientos de videos y datos de reproducción, este es el
- * único archivo que hay que cambiar.
- */
-export function especialRelacionado(actual: Content, especiales: Content[]): Content | null {
-  const puntaje = (otro: Content) => {
-    const etiquetas = otro.tags.filter(
-      (t) => actual.tags.includes(t) && t !== "serie",
-    ).length;
-    const mismoLugar = otro.locationName && otro.locationName === actual.locationName ? 4 : 0;
-    return etiquetas * 3 + mismoLugar;
+  const otros = i < 0 ? [] : [...lista.slice(i + 1), ...lista.slice(0, i)].filter((c) => !c.locked);
+  return {
+    // Con un solo vecino se ofrece una vez, como "siguiente".
+    anterior: otros.length > 1 ? otros[otros.length - 1] : null,
+    siguiente: otros[0] ?? null,
   };
-
-  // Un "Próximamente" no se sugiere: todavía no hay nada para ver.
-  const visibles = especiales.filter((e) => !e.locked);
-
-  const mejor = visibles
-    .map((e) => ({ e, p: puntaje(e) }))
-    .filter((x) => x.p > 0)
-    .sort((a, b) => b.p - a.p)[0];
-
-  if (mejor) return mejor.e;
-
-  // Sin afinidad clara, se sugiere igual: la sugerencia rota con el orden del
-  // simple, así no todos los videos empujan al mismo especial.
-  if (visibles.length === 0) return null;
-  return visibles[Math.abs(actual.orderIndex) % visibles.length];
 }

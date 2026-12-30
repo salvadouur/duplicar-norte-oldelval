@@ -139,27 +139,17 @@ function publicados(items: Content[]): Content[] {
     .sort((a, b) => a.orderIndex - b.orderIndex);
 }
 
-/** Especiales publicados, tengan o no punto en el mapa. */
-export async function getEspeciales(): Promise<Content[]> {
-  const todos = await getPublishedContents();
-  return todos.filter((c) => c.type === "especial");
+/** Todo lo publicado en el orden del sitio: lo más nuevo primero. */
+export async function getCatalogo(): Promise<Content[]> {
+  return [...(await getPublishedContents())].sort(porNovedad);
 }
 
 /**
- * Todo lo que el mapa puede dibujar: especiales y simples con coordenadas.
- * El color de cada marca lo decide el tipo, no esta consulta.
+ * Todo lo que el mapa puede dibujar: lo publicado que tiene coordenadas.
  */
 export async function getGeorreferenciados(): Promise<MappedContent[]> {
   const todos = await getPublishedContents();
   return todos.filter(isMapped);
-}
-
-/** Los simples, en orden de reproducción. */
-export async function getSimples(): Promise<Content[]> {
-  const todos = await getPublishedContents();
-  return todos
-    .filter((c) => c.type === "simple")
-    .sort((a, b) => a.orderIndex - b.orderIndex);
 }
 
 export const getContentBySlug = cache(async (slug: string): Promise<Content | null> => {
@@ -194,11 +184,6 @@ export const getContentBySlug = cache(async (slug: string): Promise<Content | nu
   const [completo] = await completarDesdeVimeo([crudo]);
   return completo;
 });
-
-/** Los contenidos de la serie en su orden: lo más nuevo primero. */
-export async function getSerie(): Promise<Content[]> {
-  return (await getSimples()).sort(porNovedad);
-}
 
 /** Slugs publicados, para `generateStaticParams`. */
 export async function getPublishedSlugs(): Promise<string[]> {

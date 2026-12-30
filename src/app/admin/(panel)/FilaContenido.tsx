@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import Cover from "@/components/Cover";
 import { cambiarEstado } from "@/app/admin/actions";
-import type { Content } from "@/lib/types";
+import { isMapped, type Content } from "@/lib/types";
 import { estaProgramado } from "@/lib/format";
 
 /**
@@ -26,7 +26,8 @@ export default function FilaContenido({
 
   function alternar() {
     iniciar(async () => {
-      await cambiarEstado(contenido.id, publicado ? "draft" : "published");
+      const r = await cambiarEstado(contenido.id, publicado ? "draft" : "published");
+      if (!r.ok) alert(r.mensaje ?? "No se pudo cambiar el estado");
       router.refresh();
     });
   }
@@ -53,6 +54,11 @@ export default function FilaContenido({
           >
             {programado ? "Programado" : publicado ? "Publicado" : "Borrador"}
           </span>
+          {!isMapped(contenido) && (
+            <span className="label-tech shrink-0 rounded bg-amber/15 px-1.5 py-0.5 text-[8px] text-amber">
+              Sin ubicación
+            </span>
+          )}
           {contenido.locked && (
             <span className="label-tech shrink-0 rounded bg-amber/15 px-1.5 py-0.5 text-[8px] text-amber">
               Próximamente

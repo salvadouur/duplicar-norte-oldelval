@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { listarContenidos } from "@/lib/content/admin";
 import { estaProgramado, formatDuracion, formatFecha, formatFechaHora } from "@/lib/format";
-import type { Content } from "@/lib/types";
+import { porNovedad } from "@/lib/content/sugerencias";
+import { isMapped, type Content } from "@/lib/types";
 import FilaContenido from "./FilaContenido";
 
 export default async function ContenidosPage() {
   const contenidos = await listarContenidos();
 
-  const especiales = contenidos.filter((c) => c.type === "especial");
-  const simples = contenidos.filter((c) => c.type === "simple");
-  const borradores = contenidos.filter((c) => c.status === "draft").length;
+  const borradores = contenidos.filter((c) => c.status === "draft");
+  const publicados = contenidos.filter((c) => c.status !== "draft").sort(porNovedad);
+  const sinPunto = contenidos.filter((c) => !isMapped(c)).length;
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 md:px-8">
@@ -17,8 +18,9 @@ export default async function ContenidosPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink">Contenidos</h1>
           <p className="mt-1.5 text-[13px] text-ink-soft">
-            {contenidos.length} en total · {especiales.length} especiales · {simples.length} simples
-            {borradores > 0 && ` · ${borradores} sin publicar`}
+            {contenidos.length} en total
+            {borradores.length > 0 && ` · ${borradores.length} sin publicar`}
+            {sinPunto > 0 && ` · ${sinPunto} sin ubicación en el mapa`}
           </p>
         </div>
 
@@ -35,14 +37,14 @@ export default async function ContenidosPage() {
       ) : (
         <div className="space-y-10">
           <Grupo
-            titulo="Especiales"
-            descripcion="Georreferenciados sobre la traza. Se abren como ficha completa desde el mapa."
-            items={especiales}
+            titulo="Borradores"
+            descripcion="Todavía no se ven en el sitio."
+            items={borradores}
           />
           <Grupo
-            titulo="Simples"
-            descripcion="Los videos de ~1 minuto: carrusel de la home y playlist de la serie."
-            items={simples}
+            titulo="Publicados"
+            descripcion="En el orden del sitio: lo más nuevo primero."
+            items={publicados}
           />
         </div>
       )}
@@ -99,8 +101,7 @@ function Vacio() {
     <div className="rounded-xl border border-dashed border-line px-6 py-16 text-center">
       <p className="text-[15px] font-medium text-ink">Todavía no hay contenidos cargados</p>
       <p className="mx-auto mt-2 max-w-sm text-[13px] leading-relaxed text-ink-soft">
-        Creá el primero: un especial georreferenciado sobre la traza, o un video simple para la
-        serie.
+        Creá el primero, con su video y su punto sobre la traza.
       </p>
       <Link
         href="/admin/contenido/nuevo"

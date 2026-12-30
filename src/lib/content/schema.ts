@@ -113,10 +113,6 @@ export const contenidoSchema = z
   .refine((c) => (c.lat === null || c.lat === undefined) === (c.lng === null || c.lng === undefined), {
     message: "Cargá latitud y longitud, o ninguna de las dos",
     path: ["lat"],
-  })
-  .refine((c) => c.type !== "especial" || (c.lat !== null && c.lat !== undefined), {
-    message: "Un especial necesita un punto georreferenciado en la traza",
-    path: ["lat"],
   });
 
 export type ContenidoInput = z.infer<typeof contenidoSchema>;

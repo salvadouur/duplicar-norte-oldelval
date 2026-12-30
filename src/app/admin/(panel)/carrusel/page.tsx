@@ -9,11 +9,10 @@ export default async function CarruselPage() {
       <header className="mb-8">
         <h1 className="text-2xl font-bold tracking-tight text-ink">Carrusel</h1>
         <p className="mt-3 max-w-2xl rounded-lg border border-amber/40 bg-amber/10 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-amber">
-          Esta pantalla ya no tiene efecto en el sitio: el carrusel de la home ahora se arma solo,
-          con todo lo publicado (especiales y simples), ordenado por el campo{" "}
-          <strong>&quot;Orden&quot;</strong> de cada contenido. Para cambiar qué aparece o en qué
-          orden, editá ese campo desde &quot;Contenidos&quot; — organizar filas acá no cambia nada
-          en el sitio.
+          Esta pantalla ya no tiene efecto en el sitio: el carrusel de la home se arma solo, con
+          todo lo publicado, lo más nuevo primero. Entre los publicados el mismo día manda el campo{" "}
+          <strong>&quot;Orden&quot;</strong> (menor primero), y los &quot;Próximamente&quot; van al
+          final. Organizar filas acá no cambia nada.
         </p>
       </header>
 

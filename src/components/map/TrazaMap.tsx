@@ -10,6 +10,7 @@ import type { MappedContent } from "@/lib/types";
 import { track } from "@/lib/analytics/client";
 import { ALTO_CAJON_MAX, ALTO_CAJON_RELATIVO } from "@/components/rail/medidas";
 import { hrefDeContenido } from "@/components/rail/ContentCard";
+import { videoDe } from "@/lib/content/sugerencias";
 import { ATRIBUCION, NOMBRE_CAPA, RASTER, VELO, buildStyle, type Basemap } from "./mapStyle";
 import MapHoverCard from "./MapHoverCard";
 import GrillaSatelital from "./GrillaSatelital";
@@ -214,7 +215,20 @@ export default function TrazaMap({ contenidos, traza, paddingInferior }: Props) 
 
     // Contenidos: ícono de PLAY con aros de radar. El triángulo dice de un
     // vistazo que ahí hay un video para ver.
-    for (const c of contenidos) {
+    // Los que comparten punto (el botón de una estación da siempre las mismas
+    // coordenadas) se abren en abanico: apilados, solo se podría tocar uno.
+    const punto = (c: MappedContent) => `${c.lat},${c.lng}`;
+    const enPunto = new Map<string, MappedContent[]>();
+    for (const c of contenidos) enPunto.set(punto(c), [...(enPunto.get(punto(c)) ?? []), c]);
+
+    // Se agregan al revés porque el último queda arriba: lo más nuevo y lo que se
+    // puede abrir no queda tapado por lo viejo ni por un "Próximamente".
+    for (const c of [...contenidos].reverse()) {
+      const grupo = enPunto.get(punto(c)) ?? [c];
+      const i = grupo.indexOf(c);
+      const columnas = Math.min(grupo.length, 4);
+      const corrimientoX = ((i % 4) - (columnas - 1) / 2) * 28;
+      const corrimientoY = -16 - Math.floor(i / 4) * 28;
       const apagado = c.locked ? "opacity(0.6) grayscale(1)" : "none";
 
       // El botón mide 48×48 con el ícono centrado: con `anchor: center` el
@@ -255,7 +269,7 @@ export default function TrazaMap({ contenidos, traza, paddingInferior }: Props) 
       marcadores.current.push(
         // Corrido 16px hacia arriba: varios contenidos viven pegados a una
         // estación de bombeo, y sin el offset el PLAY tapaba su círculo.
-        new Marker({ element: el, anchor: "center", offset: [0, -16] })
+        new Marker({ element: el, anchor: "center", offset: [corrimientoX, corrimientoY] })
           .setLngLat([c.lng, c.lat])
           .addTo(m),
       );
@@ -451,7 +465,10 @@ export default function TrazaMap({ contenidos, traza, paddingInferior }: Props) 
         </svg>
       </button>
 
-      <LlamadaAlMapa contenidos={contenidos.length} visible={!huboInteraccion && !activo} />
+      <LlamadaAlMapa
+        contenidos={contenidos.filter((c) => !c.locked && videoDe(c)).length}
+        visible={!huboInteraccion && !activo}
+      />
     </div>
   );
 }
@@ -485,7 +502,9 @@ function LlamadaAlMapa({ contenidos, visible }: { contenidos: number; visible: b
         <span className="text-[13px] leading-snug text-white">
           Navegá el mapa y descubrí Duplicar Norte
         </span>
-        <span className="label-tech hidden text-white/70 sm:block">{contenidos} videos</span>
+        <span className="label-tech hidden text-white/70 sm:block">
+          {contenidos} {contenidos === 1 ? "video" : "videos"}
+        </span>
       </p>
     </div>
   );

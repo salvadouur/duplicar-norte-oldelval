@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
 import FichaContenido from "@/components/ficha/FichaContenido";
-import { getContentBySlug, getEspeciales } from "@/lib/content/repository";
-import { especialSiguiente } from "@/lib/content/sugerencias";
+import { getCatalogo, getContentBySlug } from "@/lib/content/repository";
+import { vecinos } from "@/lib/content/sugerencias";
 
 export async function generateMetadata(props: PageProps<"/contenido/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
@@ -30,7 +30,7 @@ export const revalidate = 60;
 // Se pregeneran al compilar; las que se publiquen después se generan en la
 // primera visita y quedan cacheadas igual (dynamicParams por defecto).
 export async function generateStaticParams() {
-  return (await getEspeciales()).map((c) => ({ slug: c.slug }));
+  return (await getCatalogo()).map((c) => ({ slug: c.slug }));
 }
 
 export default async function PublicacionPage(props: PageProps<"/contenido/[slug]">) {
@@ -38,15 +38,14 @@ export default async function PublicacionPage(props: PageProps<"/contenido/[slug
   const contenido = await getContentBySlug(slug);
   if (!contenido) notFound();
 
-  const siguiente = especialSiguiente(await getEspeciales(), slug);
+  const { anterior, siguiente } = vecinos(await getCatalogo(), slug);
 
   return (
     <div className="min-h-dvh bg-abyss">
-      {/* La ficha de un especial es parte del modo Serie: el conmutador queda
-          en SERIE y deja TRAZA a un clic para volver al mapa. */}
-      <SiteHeader variante="solido" activo="serie" />
+      {/* La publicación se abre desde el mapa: el conmutador queda en TRAZA. */}
+      <SiteHeader variante="solido" activo="traza" />
 
-      <FichaContenido contenido={contenido} siguiente={siguiente} />
+      <FichaContenido contenido={contenido} anterior={anterior} siguiente={siguiente} />
     </div>
   );
 }

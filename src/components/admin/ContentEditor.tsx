@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,7 +28,10 @@ function aFormulario(c: Content | null): ContenidoInput {
   if (!c) {
     return {
       slug: "",
-      type: "especial",
+      // El tipo ya no distingue nada en este sitio. Lo nuevo se guarda como
+      // "simple" porque el sitio anterior, que comparte la base, lo muestra así
+      // en su serie. Lo existente conserva el que tenía.
+      type: "simple",
       status: "draft",
       locked: false,
       title: "",
@@ -81,7 +84,6 @@ export default function ContentEditor({ contenido }: Props) {
   const [armandoPrevia, iniciarPrevia] = useTransition();
 
   const esNuevo = !contenido;
-  const esEspecial = form.type === "especial";
   const programado = form.status === "published" && estaProgramado(form.publishedAt);
 
   // El slug se deriva del título mientras no se lo haya tocado a mano, y se
@@ -92,17 +94,14 @@ export default function ContentEditor({ contenido }: Props) {
   const set = <K extends keyof ContenidoInput>(campo: K, valor: ContenidoInput[K]) =>
     setForm((f) => ({ ...f, [campo]: valor }));
 
+  // Estable a propósito: si cambia en cada redibujado, la vista previa vuelve a
+  // recibir el contenido y el video que se esté viendo arranca de nuevo.
+  const cerrarPrevia = useCallback(() => setPrevia(null), []);
+
   function guardar() {
     setAviso(null);
     iniciarGuardado(async () => {
-      const payload: ContenidoInput = {
-        ...form,
-        slug: form.slug || slugSugerido,
-        // Un contenido corto no va al mapa: se limpian las coordenadas para que
-        // no queden puntos huérfanos si alguien cambió el tipo sobre la marcha.
-        lat: esEspecial ? form.lat : null,
-        lng: esEspecial ? form.lng : null,
-      };
+      const payload: ContenidoInput = { ...form, slug: form.slug || slugSugerido };
 
       const r = await guardarContenido(payload);
 
@@ -159,7 +158,7 @@ export default function ContentEditor({ contenido }: Props) {
         <div className="flex items-center gap-2">
           {!esNuevo && form.status === "published" && !programado && (
             <Link
-              href={form.type === "simple" ? `/serie/${form.slug}` : `/contenido/${form.slug}`}
+              href={`/contenido/${form.slug}`}
               target="_blank"
               className="label-tech rounded-lg border border-line px-3.5 py-2.5 text-ink-soft transition-colors hover:border-cyan/50 hover:text-cyan"
             >
@@ -180,10 +179,10 @@ export default function ContentEditor({ contenido }: Props) {
           contenido={previa}
           nota={
             form.locked
-              ? "Está marcado como Próximamente: en el sitio todavía no se va a poder abrir."
+              ? "Está marcado como Próximamente: en el mapa, el carrusel y la serie no se va a poder abrir."
               : null
           }
-          onCerrar={() => setPrevia(null)}
+          onCerrar={cerrarPrevia}
         />
       )}
 
@@ -221,43 +220,27 @@ export default function ContentEditor({ contenido }: Props) {
           disabled={slugBloqueado}
           placeholder={slugSugerido}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Selector
-            etiqueta="Tipo"
-            ayuda={
-              esEspecial
-                ? "Va georreferenciado en el mapa, con ficha propia. No aparece en el carrusel."
-                : "Video de ~1 minuto. Va al carrusel y a la playlist de la serie."
-            }
-            value={form.type}
-            onChange={(v) => set("type", v)}
-            opciones={[
-              { valor: "especial", texto: "Especial · va en el mapa" },
-              { valor: "simple", texto: "Simple · va en la serie" },
-            ]}
-          />
-          <Selector
-            etiqueta="Estado"
-            ayuda={
-              form.status === "draft"
-                ? "No se ve en el sitio."
-                : programado
-                  ? "Programado: aparece en la fecha indicada."
-                  : "Visible para todos."
-            }
-            value={form.status}
-            onChange={(v) => set("status", v)}
-            opciones={[
-              { valor: "draft", texto: "Borrador" },
-              { valor: "published", texto: "Publicado" },
-            ]}
-          />
-        </div>
+        <Selector
+          etiqueta="Estado"
+          ayuda={
+            form.status === "draft"
+              ? "No se ve en el sitio."
+              : programado
+                ? "Programado: aparece en la fecha indicada."
+                : "Visible para todos."
+          }
+          value={form.status}
+          onChange={(v) => set("status", v)}
+          opciones={[
+            { valor: "draft", texto: "Borrador" },
+            { valor: "published", texto: "Publicado" },
+          ]}
+        />
 
         {form.status === "published" && (
           <Campo
             etiqueta="Fecha de publicación"
-            ayuda="Hora de Argentina. Vacía: sale al guardar. Con una fecha futura queda programado. La serie ordena por esta fecha."
+            ayuda="Hora de Argentina. Vacía: sale al guardar. Con una fecha futura queda programado. El sitio ordena por el día de esta fecha, lo más nuevo primero."
             type="datetime-local"
             error={errores.publishedAt}
             value={isoACampoFecha(form.publishedAt)}
@@ -278,7 +261,7 @@ export default function ContentEditor({ contenido }: Props) {
         />
       </Seccion>
 
-      <Seccion titulo="Ficha" descripcion="Lo que se lee en el mapa y en el carrusel.">
+      <Seccion titulo="Ficha" descripcion="Lo que se lee en el mapa, en el carrusel y en la serie.">
         <Campo
           etiqueta="Bajada"
           value={form.subtitle ?? ""}
@@ -287,11 +270,7 @@ export default function ContentEditor({ contenido }: Props) {
         />
         <Area
           etiqueta="Resumen"
-          ayuda={
-            esEspecial
-              ? "Dos o tres líneas. Es el texto de la tarjeta flotante del mapa."
-              : "Dos o tres líneas. Se lee en la tarjeta del carrusel y en la playlist."
-          }
+          ayuda="Dos o tres líneas. Se lee en el mapa, en el carrusel y en la serie."
           error={errores.summary}
           rows={3}
           value={form.summary ?? ""}
@@ -334,7 +313,7 @@ export default function ContentEditor({ contenido }: Props) {
         />
         <Campo
           etiqueta="Orden"
-          ayuda="Menor primero. Ordena el carrusel. La serie se ordena sola, lo más nuevo primero."
+          ayuda="El sitio muestra lo más nuevo primero. Esto ordena entre los publicados el mismo día: menor primero."
           type="number"
           value={String(form.orderIndex)}
           onChange={(v) => set("orderIndex", Number(v) || 0)}
@@ -343,11 +322,7 @@ export default function ContentEditor({ contenido }: Props) {
 
       <Seccion
         titulo="Video principal"
-        descripcion={
-          esEspecial
-            ? "Abre la ficha de la publicación (salvo que agregues tu propio bloque de video) y define la duración de la tarjeta."
-            : "El que se reproduce en la serie y el que define la duración de la tarjeta."
-        }
+        descripcion="Abre la publicación (si ya está en un bloque de video, no se repite), es el que se reproduce en la serie y define la duración de la tarjeta."
       >
         <Campo
           etiqueta="Video de Vimeo"
@@ -365,19 +340,17 @@ export default function ContentEditor({ contenido }: Props) {
         />
       </Seccion>
 
-      {esEspecial && (
-        <Seccion
-          titulo="Georreferencia"
-          descripcion="Dónde late el radar sobre la traza. Puede ser cualquier punto, no solo una estación."
-        >
-          <SelectorPunto
-            lat={form.lat ?? null}
-            lng={form.lng ?? null}
-            error={errores.lat}
-            onChange={({ lat, lng }) => setForm((f) => ({ ...f, lat, lng }))}
-          />
-        </Seccion>
-      )}
+      <Seccion
+        titulo="Georreferencia"
+        descripcion="El punto sobre la traza. Puede ser cualquiera, no solo una estación. Sin punto no se puede publicar algo nuevo."
+      >
+        <SelectorPunto
+          lat={form.lat ?? null}
+          lng={form.lng ?? null}
+          error={errores.lat}
+          onChange={({ lat, lng }) => setForm((f) => ({ ...f, lat, lng }))}
+        />
+      </Seccion>
 
       <Seccion
         titulo="Bloques"

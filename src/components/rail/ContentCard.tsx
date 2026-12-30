@@ -8,9 +8,9 @@ interface Props {
   destacado?: boolean;
 }
 
-/** Ruta de consumo según el tipo: playlist de la serie o ficha del especial. */
+/** Desde el mapa y el carrusel se abre la publicación completa. */
 export function hrefDeContenido(c: Content): string {
-  return c.type === "simple" ? `/serie/${c.slug}` : `/contenido/${c.slug}`;
+  return `/contenido/${c.slug}`;
 }
 
 /**

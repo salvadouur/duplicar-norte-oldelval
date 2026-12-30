@@ -163,7 +163,7 @@ function FilaCarrusel({ fila, contenidos }: { fila: Rail; contenidos: Content[] 
         })}
         {seleccion.length === 0 && (
           <li className="label-tech rounded-lg border border-dashed border-line py-6 text-center text-ink-faint">
-            Fila vacía · no se muestra en el sitio
+            Fila vacía · el sitio no usa estas filas
           </li>
         )}
       </ol>

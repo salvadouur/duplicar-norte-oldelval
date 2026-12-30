@@ -2,7 +2,7 @@ import SiteHeader from "@/components/SiteHeader";
 import MapaCliente from "@/components/map/MapaCliente";
 import ContentDrawer from "@/components/rail/ContentDrawer";
 import IntroGate from "@/components/intro/IntroGate";
-import { getEspeciales, getSimples } from "@/lib/content/repository";
+import { getCatalogo } from "@/lib/content/repository";
 import { isMapped, type Rail } from "@/lib/types";
 import { getTraza } from "@/lib/traza-server";
 
@@ -13,20 +13,17 @@ import { getTraza } from "@/lib/traza-server";
 export const revalidate = 60;
 
 export default async function Home() {
-  const [especiales, simples] = await Promise.all([getEspeciales(), getSimples()]);
+  const contenidos = await getCatalogo();
   const traza = getTraza();
 
-  // Al mapa van solo los especiales: los simples se consumen en la serie, y
-  // mezclarlos sobre la traza confundía qué era qué.
-  const enMapa = especiales.filter(isMapped);
+  // Al mapa va todo lo que tenga punto cargado.
+  const enMapa = contenidos.filter(isMapped);
 
-  // El carrusel se arma solo con lo publicado: primero TODOS los especiales y
-  // después los simples, cada grupo según su campo "Orden" del backoffice.
-  // Publicar alcanza para aparecer — no hay que sumar nada a mano a una fila.
-  const items = [...especiales].sort((a, b) => a.orderIndex - b.orderIndex).concat(simples);
+  // El carrusel se arma solo con todo lo publicado, lo más nuevo primero.
+  // Publicar alcanza para aparecer: no hay que sumar nada a mano.
   const rails: Rail[] =
-    items.length > 0
-      ? [{ id: "catalogo", slug: "catalogo", title: "Novedades del proyecto", orderIndex: 0, items }]
+    contenidos.length > 0
+      ? [{ id: "catalogo", slug: "catalogo", title: "Novedades del proyecto", orderIndex: 0, items: contenidos }]
       : [];
 
   return (

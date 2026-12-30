@@ -55,7 +55,6 @@ export default function MapHoverCard({ contenido, x, y, onMouseEnter, onMouseLea
   const top = debajo ? y + BAJO_EL_PUNTO : undefined;
   const bottom = debajo ? undefined : alto - y + SOBRE_EL_PUNTO;
 
-  const esEspecial = contenido.type === "especial";
   const bloqueado = contenido.locked;
 
   const cuerpo = (
@@ -78,8 +77,8 @@ export default function MapHoverCard({ contenido, x, y, onMouseEnter, onMouseLea
       </div>
 
       <div className="space-y-1.5 p-3.5">
-        <p className={`label-tech ${bloqueado ? "text-ink-faint" : esEspecial ? "text-cyan" : "text-gris"}`}>
-          {bloqueado ? "Próximamente" : esEspecial ? "Especial" : "Serie"}
+        <p className={`label-tech ${bloqueado ? "text-ink-faint" : "text-cyan"}`}>
+          {bloqueado ? "Próximamente" : (contenido.locationName ?? "Traza")}
         </p>
         <h3 className="text-[15px] leading-snug font-bold text-ink">{contenido.title}</h3>
         {contenido.summary && (

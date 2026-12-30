@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import VistaPrevia from "@/components/admin/VistaPrevia";
 import { esAdmin } from "@/lib/content/admin";
-import { getEspeciales, getSerie } from "@/lib/content/repository";
+import { getCatalogo } from "@/lib/content/repository";
 
 /**
  * Lo que se ve dentro del marco de vista previa. Va fuera de `(panel)` para que
@@ -11,14 +11,14 @@ import { getEspeciales, getSerie } from "@/lib/content/repository";
 export default async function VistaPreviaPage() {
   if (!(await esAdmin())) notFound();
 
-  // El resto del sitio, para acompañar: la lista de la serie y el "próximo".
-  const [serie, especiales] = await Promise.all([getSerie(), getEspeciales()]);
+  // El resto del sitio, para acompañar: la lista de la serie y los vecinos.
+  const catalogo = await getCatalogo();
 
   return (
     <VistaPrevia
-      encabezado={<SiteHeader activo="serie" variante="solido" />}
-      serie={serie}
-      especiales={especiales}
+      encabezadoSerie={<SiteHeader activo="serie" variante="solido" />}
+      encabezadoPublicacion={<SiteHeader activo="traza" variante="solido" />}
+      catalogo={catalogo}
     />
   );
 }

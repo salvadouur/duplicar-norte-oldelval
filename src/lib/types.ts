@@ -1,17 +1,13 @@
 /**
  * Modelo de contenido del sitio.
  *
- * Hay dos familias de contenido, y toda la app se organiza alrededor de esa
- * distinción:
+ * Hay un solo tipo de contenido: un video con su resumen y, si hace falta,
+ * bloques (texto, galería, modelo 3D de Sketchfab, infografía, cifras, pasos).
+ * Con punto cargado va al mapa; siempre va al carrusel y a `/serie`, y tiene su
+ * publicación completa en `/contenido/[slug]`.
  *
- * - **Especiales** (`especial`): georreferenciados sobre la traza. En el mapa
- *   se marcan con un radar y abren ficha propia (`/contenido/[slug]`), armada
- *   con bloques: video, texto, galería, modelo 3D de Sketchfab, infografía,
- *   cifras, pasos. No aparecen en el carrusel.
- * - **Simples** (`simple`): videos de ~1 minuto. No van al mapa. Viven en el
- *   carrusel de la home y en `/serie`, que es una playlist de scroll infinito
- *   con contenidos sugeridos. También admiten bloques, opcionales: se leen
- *   debajo del video.
+ * `type` queda en la base porque el sitio anterior, que la comparte, todavía
+ * distingue "especial" de "simple". Este código no lo usa para mostrar nada.
  */
 
 export type ContentType = "especial" | "simple";
@@ -40,7 +36,7 @@ export interface Content {
   locationName: string | null;
   /** Progresiva sobre la traza, como texto libre (ej. "KP 247"). */
   kp: string | null;
-  /** Solo en los especiales: ancla del punto sobre el mapa. */
+  /** Ancla del punto sobre el mapa. */
   lat: number | null;
   lng: number | null;
   tags: string[];

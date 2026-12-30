@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import SeriePlayer from "@/components/serie/SeriePlayer";
-import { getEspeciales, getSerie, getSimples } from "@/lib/content/repository";
+import { getCatalogo } from "@/lib/content/repository";
 
 export async function generateMetadata(props: PageProps<"/serie/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
-  const simples = await getSimples();
-  const actual = simples.find((s) => s.slug === slug);
+  const actual = (await getCatalogo()).find((c) => c.slug === slug);
   if (!actual) return { title: "Serie" };
 
   return {
@@ -25,19 +24,19 @@ export const revalidate = 60;
 // Se pregeneran al compilar; las que se publiquen después se generan en la
 // primera visita y quedan cacheadas igual (dynamicParams por defecto).
 export async function generateStaticParams() {
-  return (await getSimples()).map((s) => ({ slug: s.slug }));
+  return (await getCatalogo()).map((c) => ({ slug: c.slug }));
 }
 
 export default async function SerieItemPage(props: PageProps<"/serie/[slug]">) {
   const { slug } = await props.params;
-  const [simples, especiales] = await Promise.all([getSerie(), getEspeciales()]);
+  const contenidos = await getCatalogo();
 
-  if (!simples.some((s) => s.slug === slug)) notFound();
+  if (!contenidos.some((c) => c.slug === slug)) notFound();
 
   return (
     <div className="flex min-h-dvh flex-col bg-abyss lg:h-dvh lg:overflow-hidden">
       <SiteHeader activo="serie" variante="solido" />
-      <SeriePlayer simples={simples} especiales={especiales} slugInicial={slug} />
+      <SeriePlayer contenidos={contenidos} slugInicial={slug} />
     </div>
   );
 }

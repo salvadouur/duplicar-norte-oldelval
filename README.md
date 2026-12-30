@@ -36,29 +36,21 @@ Para cargar contenido real hace falta Supabase (ver abajo).
 
 ### Rutas
 
-- `/` — mapa con la traza, las 7 estaciones de bombeo y los especiales, más el cajón del
-  carrusel.
-- `/contenido/[slug]` — ficha de un especial, armada con bloques.
-- `/serie` y `/serie/[slug]` — playlist de scroll infinito de los simples.
+- `/` — mapa con la traza, las 7 estaciones de bombeo y los contenidos con punto, más el
+  cajón del carrusel con todo lo publicado.
+- `/contenido/[slug]` — publicación completa, con anterior y siguiente.
+- `/serie` y `/serie/[slug]` — reproductor y lista: video, resumen y botón a la publicación.
 - `/admin` — backoffice.
 
-### Los dos tipos de contenido
+### Un solo tipo de contenido
 
-Toda la app se organiza alrededor de esta distinción, definida en `src/lib/types.ts` y en
-el enum `content_type` de la base:
+Cada contenido tiene un video, un resumen y, si hace falta, bloques: video, texto, galería,
+modelo 3D de Sketchfab, infografía o enlace interactivo, cifras y pasos. Se ordena por día
+de publicación, lo más nuevo primero; entre los del mismo día manda el campo "Orden".
 
-- **Especiales** (`especial`) — georreferenciados sobre la traza, en el punto donde pasó lo
-  que muestran (no necesariamente una estación de bombeo). En el mapa se marcan con un
-  radar y abren ficha propia, armada con bloques: video, texto, galería, modelo 3D de
-  Sketchfab, infografía, cifras y pasos. **No aparecen en el carrusel.**
-- **Simples** (`simple`) — videos de ~1 minuto. **No van al mapa.** Viven en el carrusel de
-  la home y en `/serie`, que es una playlist de scroll infinito: un video por pantalla, el
-  siguiente arranca solo al terminar, y al costado van los contenidos sugeridos. Pueden llevar
-  los mismos bloques que un especial, opcionales: se leen debajo del video.
-
-Los sugeridos son el puente entre los dos tipos: además de otros simples, se ofrece el
-especial más afín, para saltar del video de un minuto a la ficha completa de esa etapa. El
-criterio de afinidad vive entero en `src/lib/content/sugerencias.ts`.
+La base todavía tiene el enum `content_type` (`especial` / `simple`) porque el sitio
+anterior, que la comparte, lo usa. Este código no lo mira; lo nuevo se guarda como
+`simple` para que ese sitio lo siga mostrando en su serie.
 
 ---
 
@@ -149,16 +141,16 @@ las altas se hacen a mano, a propósito.
 
 `/admin`. Qué se puede hacer:
 
-- **Contenidos** — listado con publicar/despublicar en un clic, separado entre especiales y
-  simples.
+- **Contenidos** — borradores y publicados, con publicar/despublicar en un clic y un aviso
+  en los que no tienen punto en el mapa.
 - **Editor** — identidad, ficha, video principal, georreferencia y bloques. El punto se
   elige apretando una estación de bombeo, haciendo clic en cualquier lugar del mapa o
-  pegando coordenadas: un especial puede ir donde sea, no solo sobre una EB.
+  pegando coordenadas, y es obligatorio para publicar algo nuevo.
+- **Vista previa** — cómo se vería publicado, como publicación y en la serie.
 - **Bloques** — se agregan, reordenan y borran. El orden es el orden de lectura, salvo que
   la ficha empiece con video + texto: esos dos se muestran apareados.
-- **Carrusel** — qué filas hay, en qué orden y qué contenido va en cada una. Muestra solo
-  simples; si se agrega un especial a una fila, no se va a ver. La primera fila es la que
-  queda visible con el cajón contraído.
+- **Carrusel** — edita filas en la base, pero **el sitio ya no las usa**: el carrusel se
+  arma solo con todo lo publicado.
 - **Imágenes** — se suben desde el navegador directo al bucket `media`. Con Vimeo casi no
   hacen falta: la portada y la duración salen del video (ver abajo).
 

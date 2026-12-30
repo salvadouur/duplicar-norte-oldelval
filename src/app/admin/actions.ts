@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { clienteAdmin, esAdmin, usuarioActual } from "@/lib/content/admin";
 import { contenidoSchema, type BloqueInput, type ContenidoInput } from "@/lib/content/schema";
 import { portadaUsable } from "@/lib/content/repository";
-import { slugify } from "@/lib/format";
+import { estaProgramado, slugify } from "@/lib/format";
 import type { Block, Content } from "@/lib/types";
 import { completarDesdeVimeo } from "@/lib/vimeo-server";
 
@@ -37,14 +37,28 @@ async function exigirAdmin() {
 }
 
 /** Refresca todo lo que puede haber cambiado al tocar un contenido. */
-function revalidarSitio(slug?: string) {
+function revalidarSitio() {
   revalidatePath("/");
   revalidatePath("/serie");
   revalidatePath("/admin");
-  if (slug) {
-    revalidatePath(`/contenido/${slug}`);
-    revalidatePath(`/serie/${slug}`);
-  }
+  // Cada publicación y cada página de la serie muestran también otros
+  // contenidos (anterior y siguiente, la lista): se refrescan todas.
+  revalidatePath("/contenido/[slug]", "page");
+  revalidatePath("/serie/[slug]", "page");
+}
+
+const FALTA_PUNTO = "Para publicar, marcá el punto en el mapa";
+
+/**
+ * Lo nuevo necesita punto para publicarse. Lo que ya estuvo publicado sin punto
+ * se puede seguir editando mientras se lo va ubicando.
+ */
+function yaEstuvoPublicado(previo: { status: string; published_at: string | null } | null) {
+  if (!previo) return false;
+  return (
+    previo.status === "published" ||
+    Boolean(previo.published_at && !estaProgramado(previo.published_at))
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -67,6 +81,24 @@ export async function guardarContenido(input: ContenidoInput): Promise<Resultado
   const c = parsed.data;
   const supabase = await clienteAdmin();
 
+  // Lo que ya está guardado decide dos cosas: si se puede publicar sin punto y
+  // qué fecha conserva un borrador.
+  let previo: { status: string; published_at: string | null } | null = null;
+  if (c.id) {
+    const { data, error } = await supabase
+      .from("contents")
+      .select("status, published_at")
+      .eq("id", c.id)
+      .single();
+    if (error) return { ok: false, mensaje: error.message };
+    previo = data;
+  }
+
+  const sinPunto = c.lat === null || c.lat === undefined;
+  if (c.status === "published" && sinPunto && !yaEstuvoPublicado(previo)) {
+    return { ok: false, mensaje: FALTA_PUNTO, errores: { lat: FALTA_PUNTO } };
+  }
+
   const fila = {
     slug: c.slug,
     type: c.type,
@@ -85,9 +117,13 @@ export async function guardarContenido(input: ContenidoInput): Promise<Resultado
     tags: c.tags,
     order_index: c.orderIndex,
     // Se estampa la fecha en la primera publicación y no se vuelve a tocar:
-    // republicar no debería mover el contenido al tope de "últimas".
+    // republicar no debería mover el contenido al tope de "últimas". Un borrador
+    // conserva la que tenía: la del formulario no cuenta, porque con una fecha
+    // pasada quedaría como ya publicado y se saltearía la exigencia del punto.
     published_at:
-      c.status === "published" ? (c.publishedAt ?? new Date().toISOString()) : c.publishedAt || null,
+      c.status === "published"
+        ? (c.publishedAt ?? new Date().toISOString())
+        : (previo?.published_at ?? null),
   };
 
   const { data, error } = c.id
@@ -125,7 +161,7 @@ export async function guardarContenido(input: ContenidoInput): Promise<Resultado
     if (errorBloques) return { ok: false, mensaje: errorBloques.message };
   }
 
-  revalidarSitio(c.slug);
+  revalidarSitio();
   return { ok: true, id: contenidoId, publishedAt: fila.published_at, mensaje: "Guardado" };
 }
 
@@ -191,11 +227,16 @@ export async function cambiarEstado(
   await exigirAdmin();
   const supabase = await clienteAdmin();
 
-  const { data: actual } = await supabase
+  const { data: actual, error: errorLectura } = await supabase
     .from("contents")
-    .select("slug, published_at")
+    .select("status, published_at, lat")
     .eq("id", id)
     .single();
+  if (errorLectura) return { ok: false, mensaje: errorLectura.message };
+
+  if (status === "published" && actual?.lat === null && !yaEstuvoPublicado(actual)) {
+    return { ok: false, mensaje: `${FALTA_PUNTO}. Se marca desde Editar.` };
+  }
 
   const { error } = await supabase
     .from("contents")
@@ -208,7 +249,7 @@ export async function cambiarEstado(
 
   if (error) return { ok: false, mensaje: error.message };
 
-  revalidarSitio(actual?.slug);
+  revalidarSitio();
   return { ok: true, mensaje: status === "published" ? "Publicado" : "Pasado a borrador" };
 }
 
@@ -216,11 +257,10 @@ export async function borrarContenido(id: string): Promise<Resultado> {
   await exigirAdmin();
   const supabase = await clienteAdmin();
 
-  const { data: actual } = await supabase.from("contents").select("slug").eq("id", id).single();
   const { error } = await supabase.from("contents").delete().eq("id", id);
   if (error) return { ok: false, mensaje: error.message };
 
-  revalidarSitio(actual?.slug);
+  revalidarSitio();
   return { ok: true, mensaje: "Contenido eliminado" };
 }
 

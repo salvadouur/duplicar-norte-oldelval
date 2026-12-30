@@ -1,7 +1,7 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 
-/** Estado vacío de la serie: todavía no hay contenidos cortos publicados. */
+/** Estado vacío de la serie: todavía no hay contenidos publicados. */
 export default function SerieVacia() {
   return (
     <div className="flex min-h-dvh flex-col bg-abyss">
@@ -13,7 +13,7 @@ export default function SerieVacia() {
             Todavía no hay videos publicados
           </h1>
           <p className="mt-3 text-[14px] leading-relaxed text-ink-soft">
-            Cuando se publique el primer contenido corto desde el backoffice, va a aparecer acá y
+            Cuando se publique el primer contenido desde el backoffice, va a aparecer acá y
             se va a poder ver uno atrás del otro.
           </p>
           <Link

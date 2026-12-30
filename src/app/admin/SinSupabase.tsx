@@ -8,7 +8,7 @@ const PASOS = [
   {
     titulo: "Correr la migración",
     detalle:
-      "Pegá supabase/migrations/0001_init.sql en el SQL Editor, y después supabase/seed.sql para crear las filas del carrusel.",
+      "Pegá supabase/migrations/0001_init.sql en el SQL Editor, y después supabase/seed.sql.",
   },
   {
     titulo: "Completar .env.local",

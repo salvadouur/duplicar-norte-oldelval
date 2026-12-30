@@ -6,7 +6,9 @@ import {
   MENSAJE_CERRAR,
   MENSAJE_CONTENIDO,
   MENSAJE_LISTA,
+  MENSAJE_VISTA,
   NOMBRE_MARCO,
+  type Vista,
 } from "@/lib/vista-previa";
 
 interface Props {
@@ -29,20 +31,29 @@ export default function PanelVistaPrevia({
 }: Props) {
   const marco = useRef<HTMLIFrameElement>(null);
   const [celular, setCelular] = useState(false);
+  const [vista, setVista] = useState<Vista>("publicacion");
 
   useEffect(() => {
+    const enviar = () =>
+      marco.current?.contentWindow?.postMessage(
+        { tipo: MENSAJE_CONTENIDO, contenido, vista },
+        window.location.origin,
+      );
     const alRecibir = (e: MessageEvent) => {
       const destino = marco.current?.contentWindow;
       if (!destino || e.source !== destino || e.origin !== window.location.origin) return;
       if (e.data?.tipo === MENSAJE_CERRAR) onCerrar();
-      if (e.data?.tipo !== MENSAJE_LISTA) return;
-      destino.postMessage({ tipo: MENSAJE_CONTENIDO, contenido }, window.location.origin);
+      if (e.data?.tipo === MENSAJE_VISTA) setVista(e.data.vista as Vista);
+      if (e.data?.tipo === MENSAJE_LISTA) enviar();
     };
     const alTecla = (e: KeyboardEvent) => {
       if (e.key === "Escape") onCerrar();
     };
     window.addEventListener("message", alRecibir);
     window.addEventListener("keydown", alTecla);
+    // Para los cambios de vista; si el marco todavía no cargó, lo ignora y se
+    // manda cuando avise que está listo.
+    enviar();
     const previo = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
@@ -51,7 +62,7 @@ export default function PanelVistaPrevia({
       window.removeEventListener("keydown", alTecla);
       document.body.style.overflow = previo;
     };
-  }, [contenido, onCerrar]);
+  }, [contenido, vista, onCerrar]);
 
   return (
     <div
@@ -74,21 +85,22 @@ export default function PanelVistaPrevia({
           que hay en el editor, guardado o no. Acá los botones de compartir no funcionan.
           {nota && <span className="block text-amber">{nota}</span>}
         </p>
+        <div className="flex gap-1" role="group" aria-label="Vista">
+          {(["publicacion", "serie"] as const).map((v) => (
+            <Opcion key={v} activa={vista === v} onClick={() => setVista(v)}>
+              {v === "serie" ? "Serie" : "Publicación"}
+            </Opcion>
+          ))}
+        </div>
         <div className="hidden gap-1 sm:flex" role="group" aria-label="Tamaño">
           {[false, true].map((esCelular) => (
-            <button
+            <Opcion
               key={String(esCelular)}
-              type="button"
+              activa={celular === esCelular}
               onClick={() => setCelular(esCelular)}
-              aria-pressed={celular === esCelular}
-              className={`label-tech rounded-lg border px-3 py-2 transition-colors ${
-                celular === esCelular
-                  ? "border-cyan/60 bg-cyan/10 text-cyan"
-                  : "border-line text-ink-faint hover:text-cyan"
-              }`}
             >
               {esCelular ? "Celular" : "Compu"}
-            </button>
+            </Opcion>
           ))}
         </div>
       </div>
@@ -105,5 +117,28 @@ export default function PanelVistaPrevia({
         />
       </div>
     </div>
+  );
+}
+
+function Opcion({
+  activa,
+  onClick,
+  children,
+}: {
+  activa: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={activa}
+      className={`label-tech rounded-lg border px-3 py-2 transition-colors ${
+        activa ? "border-cyan/60 bg-cyan/10 text-cyan" : "border-line text-ink-faint hover:text-cyan"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
 import SeriePlayer from "@/components/serie/SeriePlayer";
-import { getEspeciales, getSerie } from "@/lib/content/repository";
+import { getCatalogo } from "@/lib/content/repository";
+import { videoDe } from "@/lib/content/sugerencias";
 import SerieVacia from "./SerieVacia";
 
 export const metadata: Metadata = {
   title: "Serie",
   description:
-    "Videos cortos sobre cómo se construye el Programa Duplicar Norte, uno atrás del otro.",
+    "Videos sobre cómo se construye el Programa Duplicar Norte, uno atrás del otro.",
 };
 
 // Página cacheada: se sirve estática y se regenera como máximo una vez por
@@ -17,15 +18,15 @@ export const metadata: Metadata = {
 export const revalidate = 60;
 
 export default async function SeriePage() {
-  const [simples, especiales] = await Promise.all([getSerie(), getEspeciales()]);
-  if (simples.length === 0) return <SerieVacia />;
+  const contenidos = await getCatalogo();
+  if (contenidos.length === 0) return <SerieVacia />;
 
-  const primerLibre = simples.find((s) => !s.locked) ?? simples[0];
+  const primero = contenidos.find((c) => !c.locked && videoDe(c)) ?? contenidos[0];
 
   return (
     <div className="flex min-h-dvh flex-col bg-abyss lg:h-dvh lg:overflow-hidden">
       <SiteHeader activo="serie" variante="solido" />
-      <SeriePlayer simples={simples} especiales={especiales} slugInicial={primerLibre.slug} />
+      <SeriePlayer contenidos={contenidos} slugInicial={primero.slug} />
     </div>
   );
 }
